@@ -42,7 +42,7 @@ BlobsBundleV1:
     ## SSZ Definition
     ```python
     class BlobsBundleV1(Container):
-        commitments: List[KZGCommitment, MAX_BLOBS_PER_BLOCK]
+        commitments: List[KZGCommitment, MAX_BLOBS_PER_BLOCK]  # 9 as of Prague
         proofs: List[KZGProof, MAX_BLOBS_PER_BLOCK]
         blobs: List[Blob, MAX_BLOBS_PER_BLOCK]
     ```
@@ -51,6 +51,9 @@ BlobsBundleV1:
     to the i-th proof and i-th blob.
     
     **Variable size**: 12 bytes fixed + (48 + 48 + 131072) × blob_count
+    
+    **Note:** MAX_BLOBS_PER_BLOCK increased from 6 (Deneb) to 9 (Prague/Pectra)
+    per EIP-7691. Target remains 6 blobs.
   required:
     - commitments
     - proofs
@@ -61,7 +64,7 @@ BlobsBundleV1:
       description: |
         KZG commitments for each blob.
         These are included in the beacon block's blob KZG commitments.
-      maxItems: 6
+      maxItems: 9
       items:
         $ref: '#/KZGCommitment'
     proofs:
@@ -69,7 +72,7 @@ BlobsBundleV1:
       description: |
         KZG proofs for each blob commitment.
         Used by the network to verify blob availability.
-      maxItems: 6
+      maxItems: 9
       items:
         $ref: '#/KZGProof'
     blobs:
@@ -77,7 +80,7 @@ BlobsBundleV1:
       description: |
         The actual blob data.
         Published to the blob sidecar network, not included in blocks.
-      maxItems: 6
+      maxItems: 9
       items:
         $ref: '#/Blob'
 
@@ -164,6 +167,9 @@ GetBlobsRequest:
     `present: false` for any unknown or unavailable blobs.
     
     **Variable size**: 4 bytes offset + (32 × hash_count)
+    
+    **Note on MAX_BLOBS_REQUEST:** The value 128 is a minimum that all
+    implementations MUST support. Implementations MAY accept larger requests.
   required:
     - versioned_hashes
   properties:
@@ -173,6 +179,8 @@ GetBlobsRequest:
         List of versioned hashes to retrieve blobs for.
         Versioned hashes are computed as: `0x01 || SHA256(commitment)[1:]`
         Order is preserved in the response.
+        
+        Maximum 128 hashes per request (minimum implementations must support).
       maxItems: 128
       items:
         $ref: './primitives.yaml#/Hash32'
@@ -206,15 +214,7 @@ GetBlobsResponse:
         $ref: '#/MaybeBlobAndProof'
 
 # Constants
-Constants:
-  description: Constants for blob-related types
-  type: object
-  properties:
-    MAX_BLOBS_PER_BLOCK:
-      type: integer
-      const: 6
-      description: Maximum blobs per block (Deneb)
-    MAX_BLOBS_REQUEST:
-      type: integer
-      const: 128
-      description: Maximum blobs per getBlobs request
+# See ./constants.yaml for consolidated constant definitions.
+# Key blob constants:
+#   - MAX_BLOBS_PER_BLOCK: 9 (Prague/Pectra, was 6 in Deneb)
+#   - MAX_BLOBS_REQUEST: 128 (minimum implementations must support)

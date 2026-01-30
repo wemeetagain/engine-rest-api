@@ -193,6 +193,7 @@ engine-rest-api/
 │       ├── version.yaml          # GET /client/version
 │       └── capabilities.yaml     # GET /capabilities
 ├── types/                        # SSZ type definitions (OpenAPI)
+│   ├── constants.yaml            # All protocol constants (single source of truth)
 │   ├── primitives.yaml           # PayloadId, Hash32, etc.
 │   ├── forkchoice.yaml           # ForkchoiceState, PayloadStatus
 │   ├── payload.yaml              # PayloadAttributes, requests/responses
@@ -227,7 +228,13 @@ engine-rest-api/
 
 | Version | Fork Target | Changes |
 |---------|-------------|---------|
-| v1.0.0 | Prague | Initial release with full Engine API surface |
+| v1.0.0 | Prague/Pectra | Initial release with full Engine API surface |
+
+### Key Prague/Pectra Updates
+
+- **MAX_BLOBS_PER_BLOCK**: Increased from 6 (Deneb) to 9 (EIP-7691)
+- **Execution Requests**: EIP-7685 deposits, withdrawal requests, consolidations
+- All constants consolidated in `types/constants.yaml`
 
 ## Contributing
 

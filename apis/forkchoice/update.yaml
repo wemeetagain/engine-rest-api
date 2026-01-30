@@ -27,6 +27,17 @@ post:
     If `payload_id_present` is false, no payload is being built (either
     attributes weren't provided, or the head is invalid).
     
+    ## Validation Rules
+    When `payload_attributes_present` is true:
+    - `timestamp` MUST be greater than the head block's timestamp
+    - Violation returns HTTP 422 (Invalid payload attributes)
+    
+    ## Timeout
+    Recommended timeout: **8 seconds**
+    
+    Fork choice updates may trigger chain reorganizations, which can take
+    significant time depending on the reorg depth.
+    
   tags:
     - Forkchoice
   

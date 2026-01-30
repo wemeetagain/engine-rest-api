@@ -54,6 +54,16 @@ PayloadStatusCode:
         ACCEPTED = 3
     ```
     
+    ## Migration Note: INVALID_BLOCK_HASH
+    The JSON-RPC Engine API historically included a fifth status `INVALID_BLOCK_HASH`.
+    As of Shanghai, this status was deprecated and supplanted by `INVALID`.
+    
+    **For REST API implementations:**
+    - Only the four status codes above (0-3) are valid
+    - EL implementations that previously returned `INVALID_BLOCK_HASH` should 
+      return `INVALID` (1) instead when using the REST API
+    - The `validation_error` field can provide details about the specific failure
+    
     **Fixed size**: 1 byte
   enum:
     - 0  # VALID
@@ -68,6 +78,9 @@ PayloadStatusCode:
       INVALID - Payload failed validation.
       Check `validation_error` for details.
       `latest_valid_hash` indicates the last valid ancestor.
+      
+      Note: This status also covers the deprecated `INVALID_BLOCK_HASH` case.
+      If the block hash itself is invalid, `validation_error` will indicate this.
     2: |
       SYNCING - EL is syncing and cannot validate.
       CL should retry after sync progresses.

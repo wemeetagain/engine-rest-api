@@ -19,12 +19,35 @@ get:
     - "POST /engine/v1/payloads/bodies/by-hash"
     - "POST /engine/v1/blobs"
     
+    ## Migration Note: Semantic Change from JSON-RPC
+    The JSON-RPC `engine_exchangeCapabilities` method is **bidirectional**:
+    - CL sends its supported methods in the request
+    - EL responds with its supported methods
+    - Both sides learn what the other supports
+    
+    **This REST endpoint is intentionally uni-directional:**
+    - No request body (parameter-less GET)
+    - Only returns EL capabilities
+    - CL capabilities are NOT sent to the EL
+    
+    **Rationale:** In practice, the EL rarely needs to know CL capabilities.
+    The CL drives the interaction and can simply try endpoints and handle
+    errors gracefully. Removing the bidirectional exchange simplifies the API
+    and aligns with REST conventions (GET for retrieval, no body).
+    
+    **If bidirectional exchange is needed**, consider:
+    - Future `POST /capabilities` endpoint that accepts CL capabilities
+    - Out-of-band capability negotiation during connection setup
+    
     ## Capability Discovery
     The CL should call this endpoint on startup and after reconnection to
     determine what functionality is available. This enables:
     - Graceful degradation when features are missing
     - Version negotiation across client pairs
     - Detection of fork-specific capabilities
+    
+    ## Timeout
+    Recommended timeout: **1 second**
     
     ## Idempotency
     This is a safe, idempotent GET operation. Capabilities are static

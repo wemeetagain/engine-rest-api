@@ -131,19 +131,8 @@ CapabilitiesResponse:
         description: Endpoint identifier string
 
 # Constants
-Constants:
-  description: Constants for client information types
-  type: object
-  properties:
-    MAX_CLIENT_VERSIONS:
-      type: integer
-      const: 4
-      description: Maximum number of client versions in response
-    MAX_ENDPOINT_NAME:
-      type: integer
-      const: 64
-      description: Maximum length of endpoint name string
-    MAX_ENDPOINTS:
-      type: integer
-      const: 64
-      description: Maximum number of endpoints in capabilities response
+# See ./constants.yaml for consolidated constant definitions.
+# Key client constants:
+#   - MAX_CLIENT_VERSIONS: 4
+#   - MAX_ENDPOINT_NAME: 64 bytes
+#   - MAX_ENDPOINTS: 64

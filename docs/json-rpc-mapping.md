@@ -289,7 +289,22 @@ GET /engine/v1/client/version
 Accept: application/octet-stream
 ```
 
-**Note:** The JSON-RPC version includes the CL client version in the request. The REST version is a simple GET with no request body.
+⚠️ **Migration Note: Semantic Change**
+
+The JSON-RPC version includes the CL client version in the request, enabling
+bidirectional version exchange. The EL can log this information for debugging,
+telemetry, and compatibility tracking.
+
+**The REST endpoint intentionally drops this parameter:**
+- REST version is a simple GET with no request body
+- CL client version is NOT transmitted to the EL
+
+**Rationale:** The primary use case is for the CL to identify the EL, not vice
+versa. CL→EL version info was rarely utilized in practice. If needed, alternative
+approaches include external configuration or telemetry systems.
+
+**Impact:** EL implementations that logged or used CL client info will no longer
+receive it via this endpoint.
 
 **Response Mapping:**
 
@@ -322,7 +337,25 @@ GET /engine/v1/capabilities
 Accept: application/octet-stream
 ```
 
-**Note:** The REST version lists supported endpoints in the response. The CL can query capabilities before making other calls.
+⚠️ **Migration Note: Semantic Change**
+
+The JSON-RPC `engine_exchangeCapabilities` is **bidirectional**:
+- CL sends its supported methods in the `params` array
+- EL responds with its supported methods
+- Both sides learn what the other supports
+
+**The REST endpoint is intentionally uni-directional:**
+- Simple GET with no request body
+- Only returns EL capabilities
+- CL capabilities are NOT transmitted to the EL
+
+**Rationale:** In practice, the EL rarely needs to know CL capabilities. The CL
+drives the protocol and can discover functionality by trying endpoints and
+handling errors gracefully. Removing bidirectional exchange simplifies the API.
+
+**Impact:** EL implementations cannot determine CL capabilities via this endpoint.
+If bidirectional exchange is needed, consider out-of-band negotiation or a future
+`POST /capabilities` endpoint.
 
 **Response Mapping:**
 
@@ -348,6 +381,24 @@ Accept: application/octet-stream
 ---
 
 ## Key Differences
+
+### ⚠️ Semantic Changes from JSON-RPC
+
+These changes affect behavior, not just encoding:
+
+| Endpoint | JSON-RPC | REST | Impact |
+|----------|----------|------|--------|
+| `getClientVersion` | CL sends its version to EL | No CL version sent | EL cannot log/use CL client info |
+| `capabilities` | Bidirectional exchange | EL capabilities only | EL cannot discover CL capabilities |
+| `PayloadStatus` | Includes `INVALID_BLOCK_HASH` | Maps to `INVALID` | Same behavior, different enum |
+
+### MAX_BLOBS_PER_BLOCK Update
+
+The REST API targets Prague/Pectra, which increased `MAX_BLOBS_PER_BLOCK`:
+- **Deneb:** 6 blobs per block
+- **Prague/Pectra (EIP-7691):** 9 blobs per block (target remains 6)
+
+Update any hardcoded limits when migrating from Deneb-era implementations.
 
 ### 1. Encoding
 

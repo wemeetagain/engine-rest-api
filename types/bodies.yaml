@@ -8,6 +8,15 @@ ExecutionPayloadBody:
     This is a subset of ExecutionPayload containing only the variable-length fields
     needed for reconstructing historical blocks.
     
+    ## Version Note
+    This is `ExecutionPayloadBodyV1` as defined in the JSON-RPC spec (Shanghai).
+    It does **NOT** include execution requests (EIP-7685) which were added in Prague.
+    
+    For Prague blocks, execution requests are available separately via the
+    `execution_requests` field in `GetPayloadResponse`, not in historical body
+    retrieval. This is intentional: the body endpoints are designed for
+    reconstructing pre-Prague blocks and historical sync.
+    
     ## SSZ Definition
     ```python
     class ExecutionPayloadBody(Container):
@@ -102,6 +111,9 @@ GetPayloadBodiesByHashRequest:
     `present: false` for any unknown hashes.
     
     **Variable size**: 4 bytes offset + (32 × hash_count)
+    
+    **Note on MAX_PAYLOAD_BODIES_REQUEST:** The value 32 is a minimum that all
+    implementations MUST support. Implementations MAY accept larger requests.
   required:
     - block_hashes
   properties:
@@ -110,6 +122,8 @@ GetPayloadBodiesByHashRequest:
       description: |
         List of block hashes to retrieve payload bodies for.
         Order is preserved in the response.
+        
+        Maximum 32 hashes per request (minimum implementations must support).
       maxItems: 32
       items:
         $ref: './primitives.yaml#/Hash32'
@@ -176,11 +190,6 @@ GetPayloadBodiesResponse:
         $ref: '#/MaybeExecutionPayloadBody'
 
 # Constants
-Constants:
-  description: Constants for payload bodies requests
-  type: object
-  properties:
-    MAX_PAYLOAD_BODIES_REQUEST:
-      type: integer
-      const: 32
-      description: Maximum number of payload bodies per request
+# See ./constants.yaml for consolidated constant definitions.
+# Key bodies constants:
+#   - MAX_PAYLOAD_BODIES_REQUEST: 32 (minimum implementations must support)

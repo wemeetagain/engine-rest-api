@@ -68,36 +68,6 @@ Uint256:
   pattern: "^[0-9]+$"
   example: "1000000000000000000"
 
-# Constants referenced in types
-Constants:
-  description: SSZ encoding constants used throughout the spec
-  type: object
-  properties:
-    MAX_BLOBS_PER_BLOCK:
-      type: integer
-      const: 6
-      description: Maximum blobs per block (Deneb)
-    MAX_TRANSACTIONS_PER_PAYLOAD:
-      type: integer
-      const: 1048576
-      description: Maximum transactions in a payload
-    MAX_WITHDRAWALS_PER_PAYLOAD:
-      type: integer
-      const: 16
-      description: Maximum withdrawals per payload
-    MAX_BYTES_PER_TRANSACTION:
-      type: integer
-      const: 1073741824
-      description: Maximum bytes per transaction (1GB)
-    MAX_ERROR_LENGTH:
-      type: integer
-      const: 1024
-      description: Maximum length of validation error message
-    MAX_EXECUTION_REQUESTS:
-      type: integer
-      const: 16
-      description: Maximum EIP-7685 execution requests
-    ZERO_HASH:
-      type: string
-      const: "0x0000000000000000000000000000000000000000000000000000000000000000"
-      description: Sentinel value for "not present" optional hashes
+# Constants
+# All constants are consolidated in constants.yaml for single source of truth.
+# See: ./constants.yaml for MAX_BLOBS_PER_BLOCK, MAX_TRANSACTIONS_PER_PAYLOAD, etc.

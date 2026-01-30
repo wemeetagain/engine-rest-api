@@ -20,6 +20,11 @@ get:
     Payload IDs are short-lived. After the slot passes or forkchoice updates,
     the payload may be discarded and the ID becomes invalid.
     
+    ## Timeout
+    Recommended timeout: **1 second**
+    
+    Payload retrieval should be fast as the payload is already built.
+    
   tags:
     - Payloads
   
