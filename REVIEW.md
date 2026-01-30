@@ -34,13 +34,17 @@ The Engine REST API specification is well-designed, comprehensive, and follows e
 ### 🔴 Critical (0)
 *None found*
 
-### 🟠 Major (3)
+### 🟠 Major (1)
 
 | ID | Finding | Location |
 |----|---------|----------|
-| M1 | `engine_getClientVersionV1` semantic change not documented | `apis/client/version.yaml` |
-| M2 | `exchangeCapabilities` uni-directional change | `apis/client/capabilities.yaml` |
 | M3 | MAX_BLOBS_PER_BLOCK outdated for Pectra | `types/primitives.yaml` |
+
+*Resolved:*
+| ID | Finding | Resolution |
+|----|---------|------------|
+| ~~M1~~ | `engine_getClientVersionV1` semantic change | **Fixed** - Now POST with bidirectional exchange |
+| ~~M2~~ | `exchangeCapabilities` uni-directional change | **Fixed** - Now POST with bidirectional exchange |
 
 ### 🟡 Minor (5)
 
@@ -79,46 +83,20 @@ All eight JSON-RPC methods are properly mapped:
 | `engine_getPayloadBodiesByHashV1` | `POST /payloads/bodies/by-hash` | ✅ Correct |
 | `engine_getPayloadBodiesByRangeV1` | `POST /payloads/bodies/by-range` | ✅ Correct |
 | `engine_getBlobsV1` | `POST /blobs` | ✅ Correct |
-| `engine_getClientVersionV1` | `GET /client/version` | ⚠️ Semantic change |
-| `engine_exchangeCapabilities` | `GET /capabilities` | ⚠️ Semantic change |
+| `engine_getClientVersionV1` | `POST /client/version` | ✅ Correct (bidirectional) |
+| `engine_exchangeCapabilities` | `POST /capabilities` | ✅ Correct (bidirectional) |
 
-#### 🟠 M1: `engine_getClientVersionV1` Semantic Change
+#### ✅ ~~M1~~: `engine_getClientVersionV1` Semantic Change — **RESOLVED**
 
-**Issue:** The JSON-RPC `engine_getClientVersionV1` takes the CL client's version info as an input parameter:
+**Original Issue:** The REST spec made this a parameter-less GET, dropping the CL→EL client version exchange.
 
-```json
-// JSON-RPC request includes CL client info
-{
-  "method": "engine_getClientVersionV1",
-  "params": [{
-    "code": "LH",
-    "name": "Lighthouse", 
-    "version": "v5.0.0",
-    "commit": "0xabcd1234"
-  }]
-}
-```
+**Resolution:** Changed to `POST /client/version` with CL's `ClientVersion` in request body. The EL returns `ClientVersionResponse` with its version info. This preserves the bidirectional semantics of the original JSON-RPC method.
 
-The REST spec makes this a parameter-less GET, dropping the CL→EL client version exchange.
+#### ✅ ~~M2~~: `exchangeCapabilities` Uni-directional — **RESOLVED**
 
-**Impact:** EL clients that log/use CL client info (for debugging, telemetry) lose this information.
+**Original Issue:** JSON-RPC `engine_exchangeCapabilities` is bidirectional, but REST version was uni-directional (GET returns EL capabilities only).
 
-**Recommendation:** Either:
-1. Document this as an intentional simplification, OR
-2. Add optional query parameter or request header for CL client info
-
-#### 🟠 M2: `exchangeCapabilities` Becomes Uni-directional
-
-**Issue:** JSON-RPC `engine_exchangeCapabilities` is bidirectional—CL sends its capabilities in the request, EL responds with its capabilities. The REST version is uni-directional (GET returns EL capabilities only).
-
-**From source spec (common.md):**
-> Request and response lists **MUST** contain Engine API methods that are currently supported by consensus and execution client software respectively.
-
-**Impact:** EL cannot learn what capabilities CL supports. May affect future capability negotiation patterns.
-
-**Recommendation:** Document this as an intentional design choice with rationale, or consider:
-- `POST /capabilities` with CL capabilities in body, returns EL capabilities
-- Query param: `GET /capabilities?cl_supported=endpoint1,endpoint2`
+**Resolution:** Changed to `POST /capabilities` with `CapabilitiesRequest` in body (CL's supported endpoints). The EL returns `CapabilitiesResponse` with its supported endpoints. This preserves the bidirectional exchange semantics of the original JSON-RPC method.
 
 #### 🟠 M3: MAX_BLOBS_PER_BLOCK Outdated
 
@@ -422,9 +400,9 @@ The REST spec doesn't include timeout recommendations.
 
 ### High Priority (Before v1.0 Release)
 
-1. **Document semantic changes from JSON-RPC** (M1, M2)
-   - Add explicit notes about `getClientVersion` dropping CL info parameter
-   - Document `capabilities` becoming uni-directional with rationale
+1. ~~**Document semantic changes from JSON-RPC** (M1, M2)~~ — **RESOLVED**
+   - ✅ `getClientVersion` now POST with bidirectional exchange
+   - ✅ `capabilities` now POST with bidirectional exchange
 
 2. **Update MAX_BLOBS_PER_BLOCK** (M3)
    - Update to Prague value (or make fork-aware)

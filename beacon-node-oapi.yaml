@@ -134,6 +134,8 @@ components:
       $ref: './types/client.yaml#/ClientVersion'
     ClientVersionResponse:
       $ref: './types/client.yaml#/ClientVersionResponse'
+    CapabilitiesRequest:
+      $ref: './types/client.yaml#/CapabilitiesRequest'
     CapabilitiesResponse:
       $ref: './types/client.yaml#/CapabilitiesResponse'
 

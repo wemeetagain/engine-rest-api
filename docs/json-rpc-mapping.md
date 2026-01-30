@@ -12,8 +12,8 @@ This document provides a comprehensive mapping from the legacy JSON-RPC Engine A
 | `engine_getPayloadBodiesByHashV1` | `/engine/v1/payloads/bodies/by-hash` | POST |
 | `engine_getPayloadBodiesByRangeV1` | `/engine/v1/payloads/bodies/by-range` | POST |
 | `engine_getBlobsV1` | `/engine/v1/blobs` | POST |
-| `engine_getClientVersionV1` | `/engine/v1/client/version` | GET |
-| `engine_exchangeCapabilities` | `/engine/v1/capabilities` | GET |
+| `engine_getClientVersionV1` | `/engine/v1/client/version` | POST |
+| `engine_exchangeCapabilities` | `/engine/v1/capabilities` | POST |
 
 ---
 
@@ -273,7 +273,7 @@ Content-Type: application/octet-stream
   "method": "engine_getClientVersionV1",
   "params": [
     {
-      "code": "CL",
+      "code": "LS",
       "name": "Lodestar",
       "version": "v1.15.0",
       "commit": "0xabcd1234"
@@ -285,26 +285,21 @@ Content-Type: application/octet-stream
 
 **REST:**
 ```http
-GET /engine/v1/client/version
+POST /engine/v1/client/version
+Content-Type: application/octet-stream
 Accept: application/octet-stream
+
+<SSZ-encoded ClientVersion>
 ```
 
-⚠️ **Migration Note: Semantic Change**
+**Parameter Mapping:**
 
-The JSON-RPC version includes the CL client version in the request, enabling
-bidirectional version exchange. The EL can log this information for debugging,
-telemetry, and compatibility tracking.
-
-**The REST endpoint intentionally drops this parameter:**
-- REST version is a simple GET with no request body
-- CL client version is NOT transmitted to the EL
-
-**Rationale:** The primary use case is for the CL to identify the EL, not vice
-versa. CL→EL version info was rarely utilized in practice. If needed, alternative
-approaches include external configuration or telemetry systems.
-
-**Impact:** EL implementations that logged or used CL client info will no longer
-receive it via this endpoint.
+| JSON-RPC Param | SSZ Field |
+|----------------|-----------|
+| `params[0].code` | `ClientVersion.code` |
+| `params[0].name` | `ClientVersion.name` |
+| `params[0].version` | `ClientVersion.version` |
+| `params[0].commit` | `ClientVersion.commit` |
 
 **Response Mapping:**
 
@@ -333,29 +328,22 @@ receive it via this endpoint.
 
 **REST:**
 ```http
-GET /engine/v1/capabilities
+POST /engine/v1/capabilities
+Content-Type: application/octet-stream
 Accept: application/octet-stream
+
+<SSZ-encoded CapabilitiesRequest>
 ```
 
-⚠️ **Migration Note: Semantic Change**
+**Parameter Mapping:**
 
-The JSON-RPC `engine_exchangeCapabilities` is **bidirectional**:
-- CL sends its supported methods in the `params` array
-- EL responds with its supported methods
-- Both sides learn what the other supports
+| JSON-RPC Param | SSZ Field |
+|----------------|-----------|
+| `params[0][i]` | `CapabilitiesRequest.supported_endpoints[i]` |
 
-**The REST endpoint is intentionally uni-directional:**
-- Simple GET with no request body
-- Only returns EL capabilities
-- CL capabilities are NOT transmitted to the EL
-
-**Rationale:** In practice, the EL rarely needs to know CL capabilities. The CL
-drives the protocol and can discover functionality by trying endpoints and
-handling errors gracefully. Removing bidirectional exchange simplifies the API.
-
-**Impact:** EL implementations cannot determine CL capabilities via this endpoint.
-If bidirectional exchange is needed, consider out-of-band negotiation or a future
-`POST /capabilities` endpoint.
+Note: JSON-RPC uses method names (e.g., `engine_newPayloadV4`), while REST uses
+endpoint identifiers (e.g., `POST /engine/v1/payloads`). Implementations should
+map between these formats as appropriate.
 
 **Response Mapping:**
 
@@ -382,15 +370,11 @@ If bidirectional exchange is needed, consider out-of-band negotiation or a futur
 
 ## Key Differences
 
-### ⚠️ Semantic Changes from JSON-RPC
+### PayloadStatus Enum
 
-These changes affect behavior, not just encoding:
-
-| Endpoint | JSON-RPC | REST | Impact |
-|----------|----------|------|--------|
-| `getClientVersion` | CL sends its version to EL | No CL version sent | EL cannot log/use CL client info |
-| `capabilities` | Bidirectional exchange | EL capabilities only | EL cannot discover CL capabilities |
-| `PayloadStatus` | Includes `INVALID_BLOCK_HASH` | Maps to `INVALID` | Same behavior, different enum |
+| JSON-RPC | REST | Notes |
+|----------|------|-------|
+| `INVALID_BLOCK_HASH` | Maps to `INVALID` | Same behavior, different enum value |
 
 ### MAX_BLOBS_PER_BLOCK Update
 

@@ -56,8 +56,8 @@ curl -X POST http://localhost:8551/engine/v1/payloads \
 | `POST` | `/payloads/bodies/by-range` | Get payload bodies by block range | `engine_getPayloadBodiesByRangeV1` |
 | `POST` | `/forkchoice` | Update fork choice state | `engine_forkchoiceUpdatedV3` |
 | `POST` | `/blobs` | Retrieve blobs from pool | `engine_getBlobsV1` |
-| `GET` | `/client/version` | Get EL client version | `engine_getClientVersionV1` |
-| `GET` | `/capabilities` | List supported endpoints | `engine_exchangeCapabilities` |
+| `POST` | `/client/version` | Exchange client version info | `engine_getClientVersionV1` |
+| `POST` | `/capabilities` | Exchange supported endpoints | `engine_exchangeCapabilities` |
 
 ## Usage Examples
 

@@ -1,43 +1,30 @@
-get:
-  operationId: getCapabilities
-  summary: Get supported Engine API endpoints
+post:
+  operationId: exchangeCapabilities
+  summary: Exchange supported Engine API endpoints
   description: |
-    Discover which Engine API endpoints are supported by the execution client
+    Exchange capability information between consensus and execution layer clients
     (equivalent to `engine_exchangeCapabilities`).
     
-    Returns a list of supported endpoint identifiers, allowing the consensus
-    layer to determine available functionality and negotiate API versions.
+    The CL sends its supported endpoints in the request body, and the EL returns
+    its supported endpoints in the response. This enables bidirectional capability
+    discovery and version negotiation.
     
-    ## Response
-    SSZ-encoded `CapabilitiesResponse` with a list of supported endpoint names.
+    ## Request
+    SSZ-encoded `CapabilitiesRequest` with a list of endpoints supported by the CL.
     Endpoint names follow the format: `METHOD /path`
     
-    Examples:
+    ## Response
+    SSZ-encoded `CapabilitiesResponse` with a list of endpoints supported by the EL.
+    
+    ## Endpoint Name Format
+    Both request and response use the same endpoint identifier format:
     - "POST /engine/v1/payloads"
     - "GET /engine/v1/payloads/{payload_id}"
     - "POST /engine/v1/forkchoice"
     - "POST /engine/v1/payloads/bodies/by-hash"
     - "POST /engine/v1/blobs"
-    
-    ## Migration Note: Semantic Change from JSON-RPC
-    The JSON-RPC `engine_exchangeCapabilities` method is **bidirectional**:
-    - CL sends its supported methods in the request
-    - EL responds with its supported methods
-    - Both sides learn what the other supports
-    
-    **This REST endpoint is intentionally uni-directional:**
-    - No request body (parameter-less GET)
-    - Only returns EL capabilities
-    - CL capabilities are NOT sent to the EL
-    
-    **Rationale:** In practice, the EL rarely needs to know CL capabilities.
-    The CL drives the interaction and can simply try endpoints and handle
-    errors gracefully. Removing the bidirectional exchange simplifies the API
-    and aligns with REST conventions (GET for retrieval, no body).
-    
-    **If bidirectional exchange is needed**, consider:
-    - Future `POST /capabilities` endpoint that accepts CL capabilities
-    - Out-of-band capability negotiation during connection setup
+    - "POST /engine/v1/client/version"
+    - "POST /engine/v1/capabilities"
     
     ## Capability Discovery
     The CL should call this endpoint on startup and after reconnection to
@@ -45,24 +32,37 @@ get:
     - Graceful degradation when features are missing
     - Version negotiation across client pairs
     - Detection of fork-specific capabilities
+    - Bidirectional compatibility tracking
     
     ## Timeout
     Recommended timeout: **1 second**
     
-    ## Idempotency
-    This is a safe, idempotent GET operation. Capabilities are static
-    for a given client version.
+    ## Note
+    This endpoint itself (`POST /engine/v1/capabilities`) should NOT be
+    included in the returned capabilities list, matching the JSON-RPC
+    behavior where `engine_exchangeCapabilities` is not returned.
     
   tags:
     - Client
   
+  requestBody:
+    required: true
+    description: List of endpoints supported by the consensus client
+    content:
+      application/octet-stream:
+        schema:
+          $ref: '../../types/client.yaml#/CapabilitiesRequest'
+  
   responses:
     '200':
-      description: List of supported endpoints
+      description: List of endpoints supported by the execution client
       content:
         application/octet-stream:
           schema:
             $ref: '../../types/client.yaml#/CapabilitiesResponse'
+    
+    '400':
+      $ref: '../../beacon-node-oapi.yaml#/components/responses/BadRequest'
     
     '401':
       $ref: '../../beacon-node-oapi.yaml#/components/responses/Unauthorized'

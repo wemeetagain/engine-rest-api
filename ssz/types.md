@@ -418,7 +418,13 @@ class GetBlobsResponse(Container):
 
 ```python
 class ClientVersion(Container):
-    """Execution client version information."""
+    """
+    Client version information.
+    
+    Used by both CL (in requests) and EL (in responses) to identify themselves.
+    POST /engine/v1/client/version accepts a ClientVersion and returns
+    ClientVersionResponse, enabling bidirectional version exchange.
+    """
     code: List[byte, 4]           # Short code (e.g., "GE", "LH")
     name: List[byte, 64]          # Full name
     version: List[byte, 64]       # Version string
@@ -428,31 +434,54 @@ class ClientVersion(Container):
 **Size:** 16 + variable (up to 136 bytes max)
 
 **Example codes:**
-| Code | Client |
-|------|--------|
-| `GE` | Geth |
-| `NM` | Nethermind |
-| `BU` | Besu |
-| `EJ` | Erigon |
-| `RB` | Reth |
-| `LH` | Lighthouse (reference) |
+| Code | Client | Layer |
+|------|--------|-------|
+| `LH` | Lighthouse | CL |
+| `LS` | Lodestar | CL |
+| `NB` | Nimbus | CL |
+| `TK` | Teku | CL |
+| `PM` | Prysm | CL |
+| `GR` | Grandine | CL |
+| `GE` | Geth | EL |
+| `NM` | Nethermind | EL |
+| `BU` | Besu | EL |
+| `EG` | Erigon | EL |
+| `RH` | Reth | EL |
 
 ### ClientVersionResponse
 
 ```python
 class ClientVersionResponse(Container):
-    """Response body for GET /engine/v1/client/version."""
+    """Response body for POST /engine/v1/client/version."""
     versions: List[ClientVersion, MAX_CLIENT_VERSIONS]
 ```
 
 **Size:** Variable (typically ~150-200 bytes)
+
+### CapabilitiesRequest
+
+```python
+class CapabilitiesRequest(Container):
+    """
+    Request body for POST /engine/v1/capabilities.
+    
+    Contains endpoints supported by the CL, enabling bidirectional
+    capability exchange matching engine_exchangeCapabilities semantics.
+    
+    Endpoint names follow format: "METHOD /path"
+    Example: "POST /engine/v1/payloads"
+    """
+    supported_endpoints: List[List[byte, MAX_ENDPOINT_NAME], MAX_ENDPOINTS]
+```
+
+**Size:** Variable
 
 ### CapabilitiesResponse
 
 ```python
 class CapabilitiesResponse(Container):
     """
-    Response body for GET /engine/v1/capabilities.
+    Response body for POST /engine/v1/capabilities.
     
     Endpoint names follow format: "METHOD /path"
     Example: "POST /engine/v1/payloads"

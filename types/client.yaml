@@ -1,10 +1,11 @@
 # Client information types for Engine REST API
-# Used by getClientVersion and exchangeCapabilities
+# Used by exchangeClientVersion and exchangeCapabilities
 
 ClientVersion:
   type: object
   description: |
-    Information about an execution layer client implementation.
+    Information about a client implementation.
+    Used by both CL (in requests) and EL (in responses) to identify themselves.
     
     ## SSZ Definition
     ```python
@@ -16,12 +17,21 @@ ClientVersion:
     ```
     
     ## Client Codes (Examples)
+    Consensus Layer:
     - "LH" - Lighthouse
+    - "LS" - Lodestar
+    - "NB" - Nimbus
+    - "TK" - Teku
+    - "PM" - Prysm
+    - "GR" - Grandine
+    
+    Execution Layer:
     - "GE" - Geth
     - "NM" - Nethermind
     - "BU" - Besu
-    - "EJ" - Erigon
-    - "RB" - Reth
+    - "EJ" - EthereumJS
+    - "EG" - Erigon
+    - "RH" - Reth
     
     **Variable size**: 4 + 64 + 64 + 4 = up to 136 bytes
   required:
@@ -66,7 +76,7 @@ ClientVersion:
 ClientVersionResponse:
   type: object
   description: |
-    Response body for GET /engine/v1/client/version.
+    Response body for POST /engine/v1/client/version.
     
     ## SSZ Definition
     ```python
@@ -92,10 +102,48 @@ ClientVersionResponse:
       items:
         $ref: '#/ClientVersion'
 
+CapabilitiesRequest:
+  type: object
+  description: |
+    Request body for POST /engine/v1/capabilities.
+    
+    ## SSZ Definition
+    ```python
+    class CapabilitiesRequest(Container):
+        supported_endpoints: List[List[byte, MAX_ENDPOINT_NAME], MAX_ENDPOINTS]
+    ```
+    
+    Contains the list of Engine API endpoints supported by the consensus client.
+    This enables bidirectional capability exchange.
+    
+    ## Endpoint Names
+    Endpoint names follow the format: `METHOD /path`
+    Examples:
+    - "POST /engine/v1/payloads"
+    - "GET /engine/v1/payloads/{payload_id}"
+    - "POST /engine/v1/forkchoice"
+    
+    **Variable size**: depends on endpoint count and name lengths
+  required:
+    - supported_endpoints
+  properties:
+    supported_endpoints:
+      type: array
+      description: |
+        List of supported endpoint identifiers.
+        Each entry is an endpoint name string (e.g., "POST /engine/v1/payloads").
+        EL can use this to determine CL functionality.
+      maxItems: 64
+      items:
+        type: string
+        format: bytes
+        maxLength: 64
+        description: Endpoint identifier string
+
 CapabilitiesResponse:
   type: object
   description: |
-    Response body for GET /engine/v1/capabilities.
+    Response body for POST /engine/v1/capabilities.
     
     ## SSZ Definition
     ```python
