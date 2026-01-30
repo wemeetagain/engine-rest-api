@@ -147,7 +147,7 @@ All request and response bodies are SSZ-encoded. This spec defines Engine API-sp
 
 | Constant | Value | Description |
 |----------|-------|-------------|
-| `MAX_BLOBS_PER_BLOCK` | 6 | Maximum blobs per block (Deneb) |
+| `MAX_BLOBS_PER_BLOCK` | 9 | Maximum blobs per block (Pectra) |
 | `MAX_TRANSACTIONS_PER_PAYLOAD` | 1,048,576 | Maximum transactions per payload |
 | `MAX_WITHDRAWALS_PER_PAYLOAD` | 16 | Maximum withdrawals per payload |
 | `MAX_BYTES_PER_TRANSACTION` | 1,073,741,824 | Maximum bytes per transaction (1GB) |
