@@ -138,4 +138,7 @@ PayloadStatus:
         Human-readable validation error message.
         Empty list if no error (status is VALID, SYNCING, or ACCEPTED).
         Populated when status is INVALID.
+        
+        **Encoding**: MUST be valid UTF-8. Implementations SHOULD validate
+        incoming strings and MAY reject or sanitize invalid UTF-8 sequences.
       example: "invalid merkle root"

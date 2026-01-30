@@ -143,6 +143,14 @@ GetPayloadBodiesByRangeRequest:
     Requests payload bodies for a contiguous range of blocks by number.
     Response contains bodies for blocks [start, start+count).
     
+    ## Validation Rules
+    - **count = 0**: Returns an empty response (zero bodies). This is valid but effectively a no-op.
+    - **start = 0**: Valid if genesis block is available. Block 0 is the genesis block.
+    - **count > MAX_PAYLOAD_BODIES_REQUEST**: Server MAY reject with 400 Bad Request,
+      or MAY clamp to the maximum and return a partial response.
+    - **start + count overflow**: Implementations MUST handle uint64 overflow gracefully,
+      either by rejecting the request or clamping to available blocks.
+    
     **Fixed size**: 16 bytes (2 × uint64)
   required:
     - start
@@ -153,12 +161,14 @@ GetPayloadBodiesByRangeRequest:
       description: |
         Starting block number (inclusive).
         First block in the requested range.
+        A value of 0 refers to the genesis block.
     count:
       $ref: './primitives.yaml#/Uint64'
       description: |
         Number of blocks to retrieve.
         Must be ≤ MAX_PAYLOAD_BODIES_REQUEST (32).
         Response may contain fewer if blocks are unavailable.
+        A value of 0 returns an empty response.
 
 GetPayloadBodiesResponse:
   type: object
