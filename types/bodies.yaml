@@ -1,0 +1,186 @@
+# Payload body types for Engine REST API
+# Used by getPayloadBodiesByHash and getPayloadBodiesByRange
+
+ExecutionPayloadBody:
+  type: object
+  description: |
+    The body of an execution payload, containing transactions and optionally withdrawals.
+    This is a subset of ExecutionPayload containing only the variable-length fields
+    needed for reconstructing historical blocks.
+    
+    ## SSZ Definition
+    ```python
+    class ExecutionPayloadBody(Container):
+        transactions: List[Transaction, MAX_TRANSACTIONS_PER_PAYLOAD]
+        withdrawals_present: bool  # True if withdrawals are meaningful (Capella+)
+        withdrawals: List[Withdrawal, MAX_WITHDRAWALS_PER_PAYLOAD]  # Empty if not present
+    ```
+    
+    ## Optional Withdrawals
+    Withdrawals are only present for Capella+ blocks. For pre-Capella blocks,
+    `withdrawals_present` is false and `withdrawals` contains an empty list.
+    
+    **Variable size**: depends on transaction and withdrawal count
+  required:
+    - transactions
+    - withdrawals_present
+    - withdrawals
+  properties:
+    transactions:
+      type: array
+      description: |
+        List of transactions in the block.
+        Each transaction is an opaque byte string (RLP-encoded).
+      items:
+        type: string
+        format: bytes
+    withdrawals_present:
+      type: boolean
+      description: |
+        Whether withdrawals are present in this block.
+        - true: Block is Capella+ and `withdrawals` contains actual withdrawals
+        - false: Block is pre-Capella, `withdrawals` is empty and should be ignored
+    withdrawals:
+      type: array
+      description: |
+        Validator withdrawals processed in this block (Capella+).
+        Empty list if `withdrawals_present` is false.
+      maxItems: 16
+      items:
+        $ref: './payload.yaml#/Withdrawal'
+
+MaybeExecutionPayloadBody:
+  type: object
+  description: |
+    Wrapper for an optional ExecutionPayloadBody.
+    Used in response lists where some entries may not be available.
+    
+    ## SSZ Definition
+    ```python
+    class MaybeExecutionPayloadBody(Container):
+        present: bool
+        body: ExecutionPayloadBody  # ignored if not present
+    ```
+    
+    ## Usage
+    When `present` is false, the `body` field contains empty/zero values and
+    should be ignored. This occurs when:
+    - The requested block hash is unknown
+    - The block has been pruned
+    - The block is not yet available
+    
+    **Variable size**: 1 byte + body size
+  required:
+    - present
+    - body
+  properties:
+    present:
+      type: boolean
+      description: |
+        Whether this entry contains a valid payload body.
+        - true: `body` contains a valid ExecutionPayloadBody
+        - false: `body` is empty/zero and should be ignored
+    body:
+      $ref: '#/ExecutionPayloadBody'
+      description: |
+        The execution payload body.
+        Only meaningful when `present` is true.
+
+GetPayloadBodiesByHashRequest:
+  type: object
+  description: |
+    Request body for POST /engine/v1/payloads/bodies/by-hash.
+    
+    ## SSZ Definition
+    ```python
+    class GetPayloadBodiesByHashRequest(Container):
+        block_hashes: List[Hash32, MAX_PAYLOAD_BODIES_REQUEST]
+    ```
+    
+    Requests the payload bodies for a list of block hashes.
+    The response will have the same length as the request, with
+    `present: false` for any unknown hashes.
+    
+    **Variable size**: 4 bytes offset + (32 × hash_count)
+  required:
+    - block_hashes
+  properties:
+    block_hashes:
+      type: array
+      description: |
+        List of block hashes to retrieve payload bodies for.
+        Order is preserved in the response.
+      maxItems: 32
+      items:
+        $ref: './primitives.yaml#/Hash32'
+
+GetPayloadBodiesByRangeRequest:
+  type: object
+  description: |
+    Request body for POST /engine/v1/payloads/bodies/by-range.
+    
+    ## SSZ Definition
+    ```python
+    class GetPayloadBodiesByRangeRequest(Container):
+        start: uint64
+        count: uint64
+    ```
+    
+    Requests payload bodies for a contiguous range of blocks by number.
+    Response contains bodies for blocks [start, start+count).
+    
+    **Fixed size**: 16 bytes (2 × uint64)
+  required:
+    - start
+    - count
+  properties:
+    start:
+      $ref: './primitives.yaml#/Uint64'
+      description: |
+        Starting block number (inclusive).
+        First block in the requested range.
+    count:
+      $ref: './primitives.yaml#/Uint64'
+      description: |
+        Number of blocks to retrieve.
+        Must be ≤ MAX_PAYLOAD_BODIES_REQUEST (32).
+        Response may contain fewer if blocks are unavailable.
+
+GetPayloadBodiesResponse:
+  type: object
+  description: |
+    Response body for payload bodies requests (by-hash and by-range).
+    
+    ## SSZ Definition
+    ```python
+    class GetPayloadBodiesResponse(Container):
+        bodies: List[MaybeExecutionPayloadBody, MAX_PAYLOAD_BODIES_REQUEST]
+    ```
+    
+    ## Response Ordering
+    - **by-hash**: Response order matches request order. Unknown hashes have `present: false`.
+    - **by-range**: Response is in block number order. Gaps have `present: false`.
+    
+    **Variable size**: 4 bytes offset + body list
+  required:
+    - bodies
+  properties:
+    bodies:
+      type: array
+      description: |
+        List of payload bodies (or absent markers).
+        Each entry corresponds to a requested block, with `present: false`
+        for blocks that are unknown, pruned, or unavailable.
+      maxItems: 32
+      items:
+        $ref: '#/MaybeExecutionPayloadBody'
+
+# Constants
+Constants:
+  description: Constants for payload bodies requests
+  type: object
+  properties:
+    MAX_PAYLOAD_BODIES_REQUEST:
+      type: integer
+      const: 32
+      description: Maximum number of payload bodies per request

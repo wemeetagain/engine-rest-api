@@ -1,0 +1,15 @@
+# Shared path and query parameters for Engine REST API
+
+PayloadIdParam:
+  name: payload_id
+  in: path
+  required: true
+  description: |
+    8-byte identifier for a payload being built.
+    Obtained from the `payload_id` field of ForkchoiceUpdatedResponse
+    when block building was initiated.
+    
+    Format: 16 hex characters prefixed with `0x` (e.g., `0x1234567890abcdef`)
+  schema:
+    $ref: '../types/primitives.yaml#/PayloadId'
+  example: "0x1234567890abcdef"

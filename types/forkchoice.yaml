@@ -1,0 +1,128 @@
+# Forkchoice-related SSZ types for Engine REST API
+
+ForkchoiceState:
+  type: object
+  description: |
+    The fork choice state communicated from consensus layer to execution layer.
+    All three hashes must reference valid blocks known to the execution layer,
+    or the zero hash to indicate "not yet available" during initial sync.
+    
+    ## SSZ Definition
+    ```python
+    class ForkchoiceState(Container):
+        head_block_hash: Hash32
+        safe_block_hash: Hash32
+        finalized_block_hash: Hash32
+    ```
+    
+    **Fixed size**: 96 bytes (3 × 32 bytes)
+  required:
+    - head_block_hash
+    - safe_block_hash
+    - finalized_block_hash
+  properties:
+    head_block_hash:
+      $ref: './primitives.yaml#/Hash32'
+      description: |
+        Block hash of the current chain head.
+        The EL should reorganize to make this the head of its chain.
+    safe_block_hash:
+      $ref: './primitives.yaml#/Hash32'
+      description: |
+        Block hash of the latest "safe" block (justified checkpoint).
+        Applications can treat this block as unlikely to reorg.
+        Zero hash if no safe block yet (initial sync).
+    finalized_block_hash:
+      $ref: './primitives.yaml#/Hash32'
+      description: |
+        Block hash of the latest finalized block.
+        This block and its ancestors will never reorg.
+        Zero hash if nothing finalized yet (initial sync).
+
+PayloadStatusCode:
+  type: integer
+  format: uint8
+  description: |
+    Enumerated status code for payload validation results.
+    
+    ## SSZ Definition
+    ```python
+    class PayloadStatusCode(uint8):
+        VALID = 0
+        INVALID = 1
+        SYNCING = 2
+        ACCEPTED = 3
+    ```
+    
+    **Fixed size**: 1 byte
+  enum:
+    - 0  # VALID
+    - 1  # INVALID
+    - 2  # SYNCING
+    - 3  # ACCEPTED
+  x-enum-descriptions:
+    0: |
+      VALID - Payload is valid and can be used.
+      The `latest_valid_hash` equals the payload's block hash.
+    1: |
+      INVALID - Payload failed validation.
+      Check `validation_error` for details.
+      `latest_valid_hash` indicates the last valid ancestor.
+    2: |
+      SYNCING - EL is syncing and cannot validate.
+      CL should retry after sync progresses.
+      `latest_valid_hash` may be zero.
+    3: |
+      ACCEPTED - Payload accepted for processing but not yet fully validated.
+      Used during optimistic sync. CL may proceed optimistically.
+
+PayloadStatus:
+  type: object
+  description: |
+    Result of payload validation, returned by newPayload and forkchoiceUpdated.
+    
+    ## SSZ Definition
+    ```python
+    class PayloadStatus(Container):
+        status: PayloadStatusCode            # uint8, 1 byte
+        latest_valid_hash_present: bool      # 1 byte
+        latest_valid_hash: Hash32            # 32 bytes (ignored if not present)
+        validation_error: List[byte, MAX_ERROR_LENGTH]  # variable
+    ```
+    
+    ## Optional Field Handling
+    Instead of Union[None, Hash32], we use a `latest_valid_hash_present` boolean.
+    When `latest_valid_hash_present` is false, the `latest_valid_hash` field
+    contains a zero hash and should be ignored.
+    
+    **Variable size**: 36 bytes fixed + 0-1024 bytes error + 4 bytes offset
+  required:
+    - status
+    - latest_valid_hash_present
+    - latest_valid_hash
+    - validation_error
+  properties:
+    status:
+      $ref: '#/PayloadStatusCode'
+      description: The validation result code.
+    latest_valid_hash_present:
+      type: boolean
+      description: |
+        Whether `latest_valid_hash` contains a meaningful value.
+        When false, the hash field should be ignored.
+    latest_valid_hash:
+      $ref: './primitives.yaml#/Hash32'
+      description: |
+        Hash of the most recent valid ancestor block.
+        - For VALID: equals the validated payload's hash
+        - For INVALID: the last valid block before the invalid one
+        - For SYNCING/ACCEPTED: may be absent (check `latest_valid_hash_present`)
+    validation_error:
+      type: string
+      format: bytes
+      maxLength: 1024
+      description: |
+        Human-readable validation error message.
+        Empty list if no error (status is VALID, SYNCING, or ACCEPTED).
+        Populated when status is INVALID.
+      example: "invalid merkle root"

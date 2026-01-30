@@ -1,0 +1,47 @@
+get:
+  operationId: getPayload
+  summary: Retrieve a built execution payload
+  description: |
+    Retrieve an execution payload that was previously requested via `forkchoiceUpdated`
+    with payload attributes (equivalent to `engine_getPayloadV4`).
+    
+    The payload ID is returned from `forkchoiceUpdated` when block building is initiated.
+    This endpoint retrieves the built payload along with:
+    - The block's value in wei (for MEV comparison)
+    - The blobs bundle (commitments, proofs, blobs) for any blob transactions
+    - Builder override hint (if local payload should override external builder)
+    - Execution requests (EIP-7685)
+    
+    ## Idempotency
+    This is a safe, idempotent GET operation. Calling it multiple times returns the
+    same payload (though the EL may continue optimizing the payload until a deadline).
+    
+    ## Payload Lifecycle
+    Payload IDs are short-lived. After the slot passes or forkchoice updates,
+    the payload may be discarded and the ID becomes invalid.
+    
+  tags:
+    - Payloads
+  
+  parameters:
+    - $ref: '../../params/index.yaml#/PayloadIdParam'
+  
+  responses:
+    '200':
+      description: Built execution payload with metadata
+      content:
+        application/octet-stream:
+          schema:
+            $ref: '../../types/payload.yaml#/GetPayloadResponse'
+    
+    '400':
+      $ref: '../../beacon-node-oapi.yaml#/components/responses/BadRequest'
+    
+    '401':
+      $ref: '../../beacon-node-oapi.yaml#/components/responses/Unauthorized'
+    
+    '404':
+      $ref: '../../beacon-node-oapi.yaml#/components/responses/NotFound'
+    
+    '500':
+      $ref: '../../beacon-node-oapi.yaml#/components/responses/InternalError'

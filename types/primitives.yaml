@@ -1,0 +1,103 @@
+# Primitive SSZ types for Engine REST API
+# These are basic building blocks referenced throughout the spec
+
+PayloadId:
+  type: string
+  format: bytes8
+  description: |
+    8-byte identifier for a payload being built by the execution layer.
+    Returned by forkchoiceUpdated when payload attributes are provided.
+    Used to retrieve the built payload via GET /payloads/{payload_id}.
+  pattern: "^0x[a-fA-F0-9]{16}$"
+  example: "0x1234567890abcdef"
+
+ExecutionAddress:
+  type: string
+  format: bytes20
+  description: |
+    20-byte Ethereum execution layer address.
+    Used for fee recipients, withdrawal addresses, etc.
+  pattern: "^0x[a-fA-F0-9]{40}$"
+  example: "0x1234567890abcdef1234567890abcdef12345678"
+
+Hash32:
+  type: string
+  format: bytes32
+  description: |
+    32-byte hash, typically a block hash or transaction hash.
+    
+    **Sentinel value**: `0x0000000000000000000000000000000000000000000000000000000000000000`
+    indicates "not present" when used for optional hash fields.
+  pattern: "^0x[a-fA-F0-9]{64}$"
+  example: "0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef"
+
+Root:
+  type: string
+  format: bytes32
+  description: |
+    32-byte Merkle root, used for state roots, beacon block roots, etc.
+    Semantically identical to Hash32 but used in consensus-layer contexts.
+    
+    **Sentinel value**: `0x0000000000000000000000000000000000000000000000000000000000000000`
+    indicates "not present" when used for optional root fields.
+  pattern: "^0x[a-fA-F0-9]{64}$"
+  example: "0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890"
+
+Bytes32:
+  type: string
+  format: bytes32
+  description: Generic 32-byte value (e.g., prev_randao).
+  pattern: "^0x[a-fA-F0-9]{64}$"
+  example: "0x0102030405060708091011121314151617181920212223242526272829303132"
+
+Uint64:
+  type: string
+  format: uint64
+  description: |
+    64-bit unsigned integer, encoded as decimal string in JSON representations.
+    In SSZ, encoded as little-endian 8 bytes.
+  pattern: "^[0-9]+$"
+  example: "1234567890"
+
+Uint256:
+  type: string
+  format: uint256
+  description: |
+    256-bit unsigned integer, used for block values (wei), etc.
+    In SSZ, encoded as little-endian 32 bytes.
+  pattern: "^[0-9]+$"
+  example: "1000000000000000000"
+
+# Constants referenced in types
+Constants:
+  description: SSZ encoding constants used throughout the spec
+  type: object
+  properties:
+    MAX_BLOBS_PER_BLOCK:
+      type: integer
+      const: 6
+      description: Maximum blobs per block (Deneb)
+    MAX_TRANSACTIONS_PER_PAYLOAD:
+      type: integer
+      const: 1048576
+      description: Maximum transactions in a payload
+    MAX_WITHDRAWALS_PER_PAYLOAD:
+      type: integer
+      const: 16
+      description: Maximum withdrawals per payload
+    MAX_BYTES_PER_TRANSACTION:
+      type: integer
+      const: 1073741824
+      description: Maximum bytes per transaction (1GB)
+    MAX_ERROR_LENGTH:
+      type: integer
+      const: 1024
+      description: Maximum length of validation error message
+    MAX_EXECUTION_REQUESTS:
+      type: integer
+      const: 16
+      description: Maximum EIP-7685 execution requests
+    ZERO_HASH:
+      type: string
+      const: "0x0000000000000000000000000000000000000000000000000000000000000000"
+      description: Sentinel value for "not present" optional hashes

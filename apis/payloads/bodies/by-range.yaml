@@ -1,0 +1,65 @@
+post:
+  operationId: getPayloadBodiesByRange
+  summary: Get execution payload bodies by block number range
+  description: |
+    Retrieve execution payload bodies for a contiguous range of block numbers
+    (equivalent to `engine_getPayloadBodiesByRangeV1`).
+    
+    This endpoint allows the consensus layer to fetch historical payload
+    bodies by block number range. More efficient than by-hash when fetching
+    contiguous blocks during sync.
+    
+    ## Request
+    SSZ-encoded `GetPayloadBodiesByRangeRequest` with:
+    - `start`: Starting block number (inclusive)
+    - `count`: Number of blocks to fetch (max 32)
+    
+    ## Response
+    SSZ-encoded `GetPayloadBodiesResponse` with payload bodies in block number order.
+    Response may contain fewer bodies than requested if:
+    - Blocks are not yet available (beyond chain head)
+    - Blocks have been pruned
+    - Count exceeds available range
+    
+    Each entry is a `MaybeExecutionPayloadBody`:
+    - `present: true` with the body if the block is available
+    - `present: false` for gaps in the range
+    
+    ## Why POST?
+    While the request is simple enough for query parameters, POST maintains
+    consistency with the by-hash endpoint and allows for future extensibility.
+    
+  tags:
+    - Payloads
+  
+  requestBody:
+    required: true
+    content:
+      application/octet-stream:
+        schema:
+          $ref: '../../../types/bodies.yaml#/GetPayloadBodiesByRangeRequest'
+  
+  responses:
+    '200':
+      description: Payload bodies for requested range
+      content:
+        application/octet-stream:
+          schema:
+            $ref: '../../../types/bodies.yaml#/GetPayloadBodiesResponse'
+    
+    '400':
+      $ref: '../../../beacon-node-oapi.yaml#/components/responses/BadRequest'
+    
+    '401':
+      $ref: '../../../beacon-node-oapi.yaml#/components/responses/Unauthorized'
+    
+    '413':
+      description: Request range too large (count > 32)
+      content:
+        text/plain:
+          schema:
+            type: string
+          example: "Request too large: maximum 32 blocks per request"
+    
+    '500':
+      $ref: '../../../beacon-node-oapi.yaml#/components/responses/InternalError'

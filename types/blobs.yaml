@@ -1,0 +1,220 @@
+# Blob-related SSZ types for Engine REST API
+
+# Reference to consensus-specs types
+Blob:
+  type: string
+  format: bytes
+  description: |
+    A blob of data (131072 bytes = 4096 field elements × 32 bytes).
+    As defined in consensus-specs for EIP-4844.
+  maxLength: 131072
+  externalDocs:
+    url: https://github.com/ethereum/consensus-specs/blob/dev/specs/deneb/polynomial-commitments.md#custom-types
+    description: Consensus Specs Blob definition
+
+KZGCommitment:
+  type: string
+  format: bytes48
+  description: |
+    KZG commitment to a blob (48 bytes, BLS12-381 G1 point).
+    As defined in consensus-specs.
+  pattern: "^0x[a-fA-F0-9]{96}$"
+  externalDocs:
+    url: https://github.com/ethereum/consensus-specs/blob/dev/specs/deneb/polynomial-commitments.md#custom-types
+    description: Consensus Specs KZGCommitment definition
+
+KZGProof:
+  type: string
+  format: bytes48
+  description: |
+    KZG proof for a blob commitment (48 bytes, BLS12-381 G1 point).
+    As defined in consensus-specs.
+  pattern: "^0x[a-fA-F0-9]{96}$"
+  externalDocs:
+    url: https://github.com/ethereum/consensus-specs/blob/dev/specs/deneb/polynomial-commitments.md#custom-types
+    description: Consensus Specs KZGProof definition
+
+BlobsBundleV1:
+  type: object
+  description: |
+    Bundle of blobs with their KZG commitments and proofs (V1 - Deneb/Prague).
+    
+    ## SSZ Definition
+    ```python
+    class BlobsBundleV1(Container):
+        commitments: List[KZGCommitment, MAX_BLOBS_PER_BLOCK]
+        proofs: List[KZGProof, MAX_BLOBS_PER_BLOCK]
+        blobs: List[Blob, MAX_BLOBS_PER_BLOCK]
+    ```
+    
+    All three lists must have the same length. The i-th commitment corresponds
+    to the i-th proof and i-th blob.
+    
+    **Variable size**: 12 bytes fixed + (48 + 48 + 131072) × blob_count
+  required:
+    - commitments
+    - proofs
+    - blobs
+  properties:
+    commitments:
+      type: array
+      description: |
+        KZG commitments for each blob.
+        These are included in the beacon block's blob KZG commitments.
+      maxItems: 6
+      items:
+        $ref: '#/KZGCommitment'
+    proofs:
+      type: array
+      description: |
+        KZG proofs for each blob commitment.
+        Used by the network to verify blob availability.
+      maxItems: 6
+      items:
+        $ref: '#/KZGProof'
+    blobs:
+      type: array
+      description: |
+        The actual blob data.
+        Published to the blob sidecar network, not included in blocks.
+      maxItems: 6
+      items:
+        $ref: '#/Blob'
+
+# Types for getBlobs endpoint
+
+BlobAndProofV1:
+  type: object
+  description: |
+    A blob with its KZG proof, returned by the getBlobs endpoint.
+    
+    ## SSZ Definition
+    ```python
+    class BlobAndProofV1(Container):
+        blob: Blob
+        proof: KZGProof
+    ```
+    
+    Contains the blob data and its corresponding KZG proof.
+    The commitment is not included as it can be derived from the versioned hash
+    used in the request.
+    
+    **Fixed size**: 131072 + 48 = 131120 bytes
+  required:
+    - blob
+    - proof
+  properties:
+    blob:
+      $ref: '#/Blob'
+      description: The blob data (131072 bytes).
+    proof:
+      $ref: '#/KZGProof'
+      description: KZG proof for this blob.
+
+MaybeBlobAndProof:
+  type: object
+  description: |
+    Wrapper for an optional BlobAndProofV1.
+    Used in response lists where some blobs may not be available.
+    
+    ## SSZ Definition
+    ```python
+    class MaybeBlobAndProof(Container):
+        present: bool
+        blob_and_proof: BlobAndProofV1  # ignored if not present
+    ```
+    
+    ## Usage
+    When `present` is false, the `blob_and_proof` field contains zero values
+    and should be ignored. This occurs when:
+    - The requested versioned hash is unknown
+    - The blob has expired from the pool
+    - The blob is not yet available
+    
+    **Fixed size**: 1 + 131120 = 131121 bytes
+  required:
+    - present
+    - blob_and_proof
+  properties:
+    present:
+      type: boolean
+      description: |
+        Whether this entry contains a valid blob and proof.
+        - true: `blob_and_proof` contains valid data
+        - false: `blob_and_proof` is zero/empty and should be ignored
+    blob_and_proof:
+      $ref: '#/BlobAndProofV1'
+      description: |
+        The blob and its proof.
+        Only meaningful when `present` is true.
+
+GetBlobsRequest:
+  type: object
+  description: |
+    Request body for POST /engine/v1/blobs.
+    
+    ## SSZ Definition
+    ```python
+    class GetBlobsRequest(Container):
+        versioned_hashes: List[Hash32, MAX_BLOBS_REQUEST]
+    ```
+    
+    Requests blobs by their versioned hashes (as used in blob transactions).
+    The response will have the same length as the request, with
+    `present: false` for any unknown or unavailable blobs.
+    
+    **Variable size**: 4 bytes offset + (32 × hash_count)
+  required:
+    - versioned_hashes
+  properties:
+    versioned_hashes:
+      type: array
+      description: |
+        List of versioned hashes to retrieve blobs for.
+        Versioned hashes are computed as: `0x01 || SHA256(commitment)[1:]`
+        Order is preserved in the response.
+      maxItems: 128
+      items:
+        $ref: './primitives.yaml#/Hash32'
+
+GetBlobsResponse:
+  type: object
+  description: |
+    Response body for POST /engine/v1/blobs.
+    
+    ## SSZ Definition
+    ```python
+    class GetBlobsResponse(Container):
+        blobs: List[MaybeBlobAndProof, MAX_BLOBS_REQUEST]
+    ```
+    
+    Returns the requested blobs with their proofs.
+    Response order matches request order.
+    
+    **Variable size**: 4 bytes offset + blob list
+  required:
+    - blobs
+  properties:
+    blobs:
+      type: array
+      description: |
+        List of blobs with proofs (or absent markers).
+        Each entry corresponds to a requested versioned hash, with
+        `present: false` for blobs that are unknown or unavailable.
+      maxItems: 128
+      items:
+        $ref: '#/MaybeBlobAndProof'
+
+# Constants
+Constants:
+  description: Constants for blob-related types
+  type: object
+  properties:
+    MAX_BLOBS_PER_BLOCK:
+      type: integer
+      const: 6
+      description: Maximum blobs per block (Deneb)
+    MAX_BLOBS_REQUEST:
+      type: integer
+      const: 128
+      description: Maximum blobs per getBlobs request

@@ -1,0 +1,178 @@
+openapi: 3.1.0
+info:
+  title: Engine REST API
+  description: |
+    REST+SSZ specification for the Ethereum Engine API, replacing JSON-RPC
+    with resource-oriented REST and pure SSZ encoding.
+    
+    ## Encoding
+    All request and response bodies use SSZ encoding with `application/octet-stream`.
+    Error responses use `text/plain` for human readability.
+    
+    ## Authentication
+    All endpoints require JWT authentication via the `Authorization: Bearer <token>` header.
+    Uses the same JWT secret derivation as the existing Engine API.
+    
+    ## Versioning
+    Path-based versioning (`/engine/v1/`). Breaking changes increment the version.
+    
+    ## SSZ Optional Fields
+    SSZ does not support native optional types. This spec uses:
+    - **Sentinel values**: Zero hash (`0x00...00`) indicates "not present" for hash fields
+    - **Wrapper structs**: `present: bool` field indicates whether the value is meaningful
+    
+  version: "1.0.0"
+  contact:
+    name: Ethereum Engine API Working Group
+  license:
+    name: CC0-1.0
+    url: https://creativecommons.org/publicdomain/zero/1.0/
+
+servers:
+  - url: http://localhost:8551/engine/v1
+    description: Local Engine API endpoint (default port)
+
+tags:
+  - name: Payloads
+    description: Execution payload submission and retrieval
+  - name: Forkchoice
+    description: Fork choice state management and block building initiation
+  - name: Blobs
+    description: Blob data retrieval from execution layer
+  - name: Client
+    description: Client information and capability discovery
+
+paths:
+  /payloads:
+    $ref: './apis/payloads/submit.yaml'
+  /payloads/{payload_id}:
+    $ref: './apis/payloads/get.yaml'
+  /payloads/bodies/by-hash:
+    $ref: './apis/payloads/bodies/by-hash.yaml'
+  /payloads/bodies/by-range:
+    $ref: './apis/payloads/bodies/by-range.yaml'
+  /forkchoice:
+    $ref: './apis/forkchoice/update.yaml'
+  /blobs:
+    $ref: './apis/blobs/get.yaml'
+  /client/version:
+    $ref: './apis/client/version.yaml'
+  /capabilities:
+    $ref: './apis/client/capabilities.yaml'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        JWT authentication using the shared secret between consensus and execution clients.
+        Token must include `iat` claim within acceptable time skew.
+
+  schemas:
+    # Primitives
+    PayloadId:
+      $ref: './types/primitives.yaml#/PayloadId'
+    ExecutionAddress:
+      $ref: './types/primitives.yaml#/ExecutionAddress'
+    Hash32:
+      $ref: './types/primitives.yaml#/Hash32'
+    Root:
+      $ref: './types/primitives.yaml#/Root'
+    Uint64:
+      $ref: './types/primitives.yaml#/Uint64'
+    Uint256:
+      $ref: './types/primitives.yaml#/Uint256'
+    
+    # Forkchoice types
+    ForkchoiceState:
+      $ref: './types/forkchoice.yaml#/ForkchoiceState'
+    PayloadStatus:
+      $ref: './types/forkchoice.yaml#/PayloadStatus'
+    PayloadStatusCode:
+      $ref: './types/forkchoice.yaml#/PayloadStatusCode'
+    
+    # Payload types
+    PayloadAttributesV3:
+      $ref: './types/payload.yaml#/PayloadAttributesV3'
+    NewPayloadRequest:
+      $ref: './types/payload.yaml#/NewPayloadRequest'
+    GetPayloadResponse:
+      $ref: './types/payload.yaml#/GetPayloadResponse'
+    ForkchoiceUpdatedRequest:
+      $ref: './types/payload.yaml#/ForkchoiceUpdatedRequest'
+    ForkchoiceUpdatedResponse:
+      $ref: './types/payload.yaml#/ForkchoiceUpdatedResponse'
+    
+    # Blob types
+    BlobsBundleV1:
+      $ref: './types/blobs.yaml#/BlobsBundleV1'
+    BlobAndProofV1:
+      $ref: './types/blobs.yaml#/BlobAndProofV1'
+    MaybeBlobAndProof:
+      $ref: './types/blobs.yaml#/MaybeBlobAndProof'
+    GetBlobsRequest:
+      $ref: './types/blobs.yaml#/GetBlobsRequest'
+    GetBlobsResponse:
+      $ref: './types/blobs.yaml#/GetBlobsResponse'
+    
+    # Payload body types
+    ExecutionPayloadBody:
+      $ref: './types/bodies.yaml#/ExecutionPayloadBody'
+    MaybeExecutionPayloadBody:
+      $ref: './types/bodies.yaml#/MaybeExecutionPayloadBody'
+    GetPayloadBodiesByHashRequest:
+      $ref: './types/bodies.yaml#/GetPayloadBodiesByHashRequest'
+    GetPayloadBodiesByRangeRequest:
+      $ref: './types/bodies.yaml#/GetPayloadBodiesByRangeRequest'
+    GetPayloadBodiesResponse:
+      $ref: './types/bodies.yaml#/GetPayloadBodiesResponse'
+    
+    # Client types
+    ClientVersion:
+      $ref: './types/client.yaml#/ClientVersion'
+    ClientVersionResponse:
+      $ref: './types/client.yaml#/ClientVersionResponse'
+    CapabilitiesResponse:
+      $ref: './types/client.yaml#/CapabilitiesResponse'
+
+  parameters:
+    PayloadIdParam:
+      $ref: './params/index.yaml#/PayloadIdParam'
+
+  responses:
+    BadRequest:
+      description: Malformed SSZ or invalid parameters
+      content:
+        text/plain:
+          schema:
+            type: string
+          example: "Invalid SSZ encoding: unexpected EOF at offset 32"
+    
+    Unauthorized:
+      description: Missing or invalid JWT token
+      content:
+        text/plain:
+          schema:
+            type: string
+          example: "Invalid JWT: token expired"
+    
+    NotFound:
+      description: Requested resource not found
+      content:
+        text/plain:
+          schema:
+            type: string
+          example: "Unknown payload: 0x1234567890abcdef"
+    
+    InternalError:
+      description: Internal server error
+      content:
+        text/plain:
+          schema:
+            type: string
+          example: "Internal error: database unavailable"
+
+security:
+  - bearerAuth: []

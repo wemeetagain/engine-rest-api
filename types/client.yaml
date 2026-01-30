@@ -1,0 +1,149 @@
+# Client information types for Engine REST API
+# Used by getClientVersion and exchangeCapabilities
+
+ClientVersion:
+  type: object
+  description: |
+    Information about an execution layer client implementation.
+    
+    ## SSZ Definition
+    ```python
+    class ClientVersion(Container):
+        code: List[byte, 4]    # Short client code (e.g., "LH", "GE", "NM")
+        name: List[byte, 64]   # Full client name
+        version: List[byte, 64] # Version string
+        commit: Bytes4         # Git commit hash (first 4 bytes)
+    ```
+    
+    ## Client Codes (Examples)
+    - "LH" - Lighthouse
+    - "GE" - Geth
+    - "NM" - Nethermind
+    - "BU" - Besu
+    - "EJ" - Erigon
+    - "RB" - Reth
+    
+    **Variable size**: 4 + 64 + 64 + 4 = up to 136 bytes
+  required:
+    - code
+    - name
+    - version
+    - commit
+  properties:
+    code:
+      type: string
+      format: bytes
+      maxLength: 4
+      description: |
+        Short client identifier code.
+        Typically 2 uppercase letters (e.g., "LH" for Lighthouse).
+      example: "GE"
+    name:
+      type: string
+      format: bytes
+      maxLength: 64
+      description: |
+        Full client name.
+        Human-readable client identifier.
+      example: "Geth"
+    version:
+      type: string
+      format: bytes
+      maxLength: 64
+      description: |
+        Client version string.
+        May include build info, OS, architecture.
+      example: "v1.14.0-stable-87246f3c"
+    commit:
+      type: string
+      format: bytes4
+      description: |
+        First 4 bytes of the git commit hash.
+        Identifies the exact build.
+      pattern: "^0x[a-fA-F0-9]{8}$"
+      example: "0x87246f3c"
+
+ClientVersionResponse:
+  type: object
+  description: |
+    Response body for GET /engine/v1/client/version.
+    
+    ## SSZ Definition
+    ```python
+    class ClientVersionResponse(Container):
+        versions: List[ClientVersion, MAX_CLIENT_VERSIONS]
+    ```
+    
+    Returns version information for the execution client(s).
+    Most implementations return a single version, but composite
+    clients may return multiple.
+    
+    **Variable size**: 4 bytes offset + version list
+  required:
+    - versions
+  properties:
+    versions:
+      type: array
+      description: |
+        List of client versions.
+        Typically contains one entry, but may include multiple
+        for composite or proxy implementations.
+      maxItems: 4
+      items:
+        $ref: '#/ClientVersion'
+
+CapabilitiesResponse:
+  type: object
+  description: |
+    Response body for GET /engine/v1/capabilities.
+    
+    ## SSZ Definition
+    ```python
+    class CapabilitiesResponse(Container):
+        supported_endpoints: List[List[byte, MAX_ENDPOINT_NAME], MAX_ENDPOINTS]
+    ```
+    
+    Returns the list of Engine API endpoints supported by the execution client.
+    Used for capability discovery and version negotiation.
+    
+    ## Endpoint Names
+    Endpoint names follow the format: `METHOD /path`
+    Examples:
+    - "POST /engine/v1/payloads"
+    - "GET /engine/v1/payloads/{payload_id}"
+    - "POST /engine/v1/forkchoice"
+    
+    **Variable size**: depends on endpoint count and name lengths
+  required:
+    - supported_endpoints
+  properties:
+    supported_endpoints:
+      type: array
+      description: |
+        List of supported endpoint identifiers.
+        Each entry is an endpoint name string (e.g., "POST /engine/v1/payloads").
+        CL uses this to determine available functionality.
+      maxItems: 64
+      items:
+        type: string
+        format: bytes
+        maxLength: 64
+        description: Endpoint identifier string
+
+# Constants
+Constants:
+  description: Constants for client information types
+  type: object
+  properties:
+    MAX_CLIENT_VERSIONS:
+      type: integer
+      const: 4
+      description: Maximum number of client versions in response
+    MAX_ENDPOINT_NAME:
+      type: integer
+      const: 64
+      description: Maximum length of endpoint name string
+    MAX_ENDPOINTS:
+      type: integer
+      const: 64
+      description: Maximum number of endpoints in capabilities response

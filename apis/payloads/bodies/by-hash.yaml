@@ -1,0 +1,62 @@
+post:
+  operationId: getPayloadBodiesByHash
+  summary: Get execution payload bodies by block hash
+  description: |
+    Retrieve execution payload bodies for a list of block hashes
+    (equivalent to `engine_getPayloadBodiesByHashV1`).
+    
+    This endpoint allows the consensus layer to fetch historical payload
+    bodies (transactions and withdrawals) by their block hashes. Useful for:
+    - Syncing historical data
+    - Reconstructing blocks
+    - Serving light client requests
+    
+    ## Request
+    SSZ-encoded `GetPayloadBodiesByHashRequest` containing a list of block hashes.
+    Maximum 32 hashes per request.
+    
+    ## Response
+    SSZ-encoded `GetPayloadBodiesResponse` with payload bodies in request order.
+    Each entry is a `MaybeExecutionPayloadBody`:
+    - `present: true` with the body if the block is known
+    - `present: false` if the block is unknown or pruned
+    
+    ## Why POST?
+    The request may contain up to 32 hashes (1024 bytes), which is too large
+    for query parameters. POST allows the complex request body while remaining
+    semantically a query operation.
+    
+  tags:
+    - Payloads
+  
+  requestBody:
+    required: true
+    content:
+      application/octet-stream:
+        schema:
+          $ref: '../../../types/bodies.yaml#/GetPayloadBodiesByHashRequest'
+  
+  responses:
+    '200':
+      description: Payload bodies for requested hashes
+      content:
+        application/octet-stream:
+          schema:
+            $ref: '../../../types/bodies.yaml#/GetPayloadBodiesResponse'
+    
+    '400':
+      $ref: '../../../beacon-node-oapi.yaml#/components/responses/BadRequest'
+    
+    '401':
+      $ref: '../../../beacon-node-oapi.yaml#/components/responses/Unauthorized'
+    
+    '413':
+      description: Request too large (>32 hashes)
+      content:
+        text/plain:
+          schema:
+            type: string
+          example: "Request too large: maximum 32 block hashes per request"
+    
+    '500':
+      $ref: '../../../beacon-node-oapi.yaml#/components/responses/InternalError'

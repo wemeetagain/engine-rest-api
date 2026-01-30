@@ -1,0 +1,44 @@
+get:
+  operationId: getClientVersion
+  summary: Get execution client version information
+  description: |
+    Retrieve version information about the execution layer client
+    (equivalent to `engine_getClientVersionV1`).
+    
+    Returns identifying information about the execution client including:
+    - Short client code (e.g., "GE" for Geth, "NM" for Nethermind)
+    - Full client name
+    - Version string
+    - Git commit hash
+    
+    ## Use Cases
+    - Telemetry and monitoring
+    - Debugging compatibility issues
+    - Network diversity analysis
+    - MEV relay identification
+    
+    ## Response
+    SSZ-encoded `ClientVersionResponse` with one or more client versions.
+    Most implementations return a single version, but composite/proxy
+    implementations may return multiple.
+    
+    ## Idempotency
+    This is a safe, idempotent GET operation. Version information is
+    static for a given client instance.
+    
+  tags:
+    - Client
+  
+  responses:
+    '200':
+      description: Client version information
+      content:
+        application/octet-stream:
+          schema:
+            $ref: '../../types/client.yaml#/ClientVersionResponse'
+    
+    '401':
+      $ref: '../../beacon-node-oapi.yaml#/components/responses/Unauthorized'
+    
+    '500':
+      $ref: '../../beacon-node-oapi.yaml#/components/responses/InternalError'

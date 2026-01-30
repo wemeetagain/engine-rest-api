@@ -1,0 +1,58 @@
+post:
+  operationId: submitPayload
+  summary: Submit execution payload for validation
+  description: |
+    Submit an execution payload for validation (equivalent to `engine_newPayloadV4`).
+    
+    The execution layer validates the payload and returns its status. This does not
+    automatically add the payload to the chain - that requires a subsequent
+    `forkchoiceUpdated` call marking it as the head.
+    
+    ## Request
+    SSZ-encoded `NewPayloadRequest` containing:
+    - The full execution payload
+    - Expected blob versioned hashes (for blob transaction validation)
+    - Parent beacon block root (for EIP-4788 validation)
+    - Execution requests (EIP-7685 deposits, withdrawals, consolidations)
+    
+    ## Response
+    SSZ-encoded `PayloadStatus` indicating validation result:
+    - `VALID`: Payload is valid and can be used
+    - `INVALID`: Payload failed validation (check `validation_error`)
+    - `SYNCING`: EL is syncing, cannot validate yet
+    - `ACCEPTED`: Payload accepted but not fully validated (optimistic)
+    
+  tags:
+    - Payloads
+  
+  requestBody:
+    required: true
+    content:
+      application/octet-stream:
+        schema:
+          $ref: '../../types/payload.yaml#/NewPayloadRequest'
+  
+  responses:
+    '200':
+      description: Payload validation result
+      content:
+        application/octet-stream:
+          schema:
+            $ref: '../../types/forkchoice.yaml#/PayloadStatus'
+    
+    '400':
+      $ref: '../../beacon-node-oapi.yaml#/components/responses/BadRequest'
+    
+    '401':
+      $ref: '../../beacon-node-oapi.yaml#/components/responses/Unauthorized'
+    
+    '501':
+      description: Unsupported fork version
+      content:
+        text/plain:
+          schema:
+            type: string
+          example: "Unsupported fork: payload version not supported"
+    
+    '500':
+      $ref: '../../beacon-node-oapi.yaml#/components/responses/InternalError'

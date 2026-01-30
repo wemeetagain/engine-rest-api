@@ -1,0 +1,258 @@
+# Payload-related SSZ types for Engine REST API
+# Note: ExecutionPayload is referenced from consensus-specs, not redefined here
+
+# Reference to consensus-specs ExecutionPayload (Deneb/Prague version)
+ExecutionPayload:
+  description: |
+    Execution payload as defined in consensus-specs (Deneb version with Prague additions).
+    
+    See: https://github.com/ethereum/consensus-specs/blob/dev/specs/deneb/beacon-chain.md#executionpayload
+    
+    Contains:
+    - parent_hash, fee_recipient, state_root, receipts_root
+    - logs_bloom, prev_randao, block_number, gas_limit, gas_used
+    - timestamp, extra_data, base_fee_per_gas, block_hash
+    - transactions, withdrawals (Capella+)
+    - blob_gas_used, excess_blob_gas (Deneb+)
+    
+    This type is imported from consensus-specs, not redefined.
+  externalDocs:
+    url: https://github.com/ethereum/consensus-specs/blob/dev/specs/deneb/beacon-chain.md#executionpayload
+    description: Consensus Specs ExecutionPayload definition
+
+Withdrawal:
+  description: |
+    Withdrawal as defined in consensus-specs (Capella).
+    
+    See: https://github.com/ethereum/consensus-specs/blob/dev/specs/capella/beacon-chain.md#withdrawal
+  externalDocs:
+    url: https://github.com/ethereum/consensus-specs/blob/dev/specs/capella/beacon-chain.md#withdrawal
+    description: Consensus Specs Withdrawal definition
+
+PayloadAttributesV3:
+  type: object
+  description: |
+    Attributes for building a new execution payload (V3 - Deneb/Prague).
+    
+    ## SSZ Definition
+    ```python
+    class PayloadAttributesV3(Container):
+        timestamp: uint64
+        prev_randao: Bytes32
+        suggested_fee_recipient: ExecutionAddress
+        withdrawals: List[Withdrawal, MAX_WITHDRAWALS_PER_PAYLOAD]
+        parent_beacon_block_root: Root
+    ```
+    
+    **Variable size**: 76 bytes fixed + withdrawals list
+  required:
+    - timestamp
+    - prev_randao
+    - suggested_fee_recipient
+    - withdrawals
+    - parent_beacon_block_root
+  properties:
+    timestamp:
+      $ref: './primitives.yaml#/Uint64'
+      description: Unix timestamp for the new block. Must be > parent timestamp.
+    prev_randao:
+      $ref: './primitives.yaml#/Bytes32'
+      description: RANDAO mix from the beacon chain for this slot.
+    suggested_fee_recipient:
+      $ref: './primitives.yaml#/ExecutionAddress'
+      description: |
+        Address to receive priority fees and MEV.
+        EL may override this based on its own configuration.
+    withdrawals:
+      type: array
+      description: Validator withdrawals to process in this block.
+      maxItems: 16
+      items:
+        $ref: '#/Withdrawal'
+    parent_beacon_block_root:
+      $ref: './primitives.yaml#/Root'
+      description: |
+        Root of the parent beacon block (EIP-4788).
+        Stored in the beacon roots contract for smart contract access.
+
+NewPayloadRequest:
+  type: object
+  description: |
+    Request body for POST /engine/v1/payloads (newPayload).
+    
+    ## SSZ Definition
+    ```python
+    class NewPayloadRequest(Container):
+        execution_payload: ExecutionPayload
+        expected_blob_versioned_hashes: List[Hash32, MAX_BLOBS_PER_BLOCK]
+        parent_beacon_block_root: Root
+        execution_requests: List[List[byte, MAX_REQUEST_SIZE], MAX_EXECUTION_REQUESTS]
+    ```
+    
+    **Variable size**: depends on payload size and blob count
+  required:
+    - execution_payload
+    - expected_blob_versioned_hashes
+    - parent_beacon_block_root
+    - execution_requests
+  properties:
+    execution_payload:
+      $ref: '#/ExecutionPayload'
+      description: The execution payload to validate.
+    expected_blob_versioned_hashes:
+      type: array
+      description: |
+        Versioned hashes of blobs referenced by blob transactions in the payload.
+        Order must match the order of blob transactions.
+        EL validates that actual blob hashes match these expected values.
+      maxItems: 6
+      items:
+        $ref: './primitives.yaml#/Hash32'
+    parent_beacon_block_root:
+      $ref: './primitives.yaml#/Root'
+      description: |
+        Root of the parent beacon block (EIP-4788).
+        Used for validating the beacon roots contract state.
+    execution_requests:
+      type: array
+      description: |
+        EIP-7685 execution layer requests (deposits, withdrawals, consolidations).
+        Each request is an opaque byte list prefixed with request type.
+      maxItems: 16
+      items:
+        type: string
+        format: bytes
+
+ForkchoiceUpdatedRequest:
+  type: object
+  description: |
+    Request body for POST /engine/v1/forkchoice (forkchoiceUpdated).
+    
+    ## SSZ Definition
+    ```python
+    class ForkchoiceUpdatedRequest(Container):
+        forkchoice_state: ForkchoiceState
+        payload_attributes_present: bool
+        payload_attributes: PayloadAttributesV3  # ignored if not present
+    ```
+    
+    ## Optional Payload Attributes
+    Instead of Union[None, PayloadAttributesV3], we use `payload_attributes_present`.
+    When false, the `payload_attributes` fields contain zero/empty values and are ignored.
+    When true, the EL should start building a new payload with these attributes.
+    
+    **Variable size**: 97 bytes fixed + attributes
+  required:
+    - forkchoice_state
+    - payload_attributes_present
+    - payload_attributes
+  properties:
+    forkchoice_state:
+      $ref: './forkchoice.yaml#/ForkchoiceState'
+      description: The fork choice state to apply.
+    payload_attributes_present:
+      type: boolean
+      description: |
+        Whether to initiate payload building.
+        - true: Build a new payload using `payload_attributes`
+        - false: Just update fork choice, ignore `payload_attributes`
+    payload_attributes:
+      $ref: '#/PayloadAttributesV3'
+      description: |
+        Attributes for building a new payload.
+        Only meaningful when `payload_attributes_present` is true.
+        When false, contains zero values and should be ignored.
+
+ForkchoiceUpdatedResponse:
+  type: object
+  description: |
+    Response body for POST /engine/v1/forkchoice (forkchoiceUpdated).
+    
+    ## SSZ Definition
+    ```python
+    class ForkchoiceUpdatedResponse(Container):
+        payload_status: PayloadStatus
+        payload_id_present: bool
+        payload_id: PayloadId  # ignored if not present
+    ```
+    
+    ## Optional Payload ID
+    Instead of Union[None, PayloadId], we use `payload_id_present`.
+    When false, `payload_id` contains zeros and should be ignored.
+    Payload ID is only present when:
+    - `payload_attributes_present` was true in the request
+    - The forkchoice state was valid (status is VALID)
+    
+    **Variable size**: depends on PayloadStatus
+  required:
+    - payload_status
+    - payload_id_present
+    - payload_id
+  properties:
+    payload_status:
+      $ref: './forkchoice.yaml#/PayloadStatus'
+      description: Status of the forkchoice update.
+    payload_id_present:
+      type: boolean
+      description: |
+        Whether a payload is being built.
+        - true: `payload_id` contains a valid ID for GET /payloads/{id}
+        - false: No payload building initiated, ignore `payload_id`
+    payload_id:
+      $ref: './primitives.yaml#/PayloadId'
+      description: |
+        Identifier for retrieving the built payload.
+        Only meaningful when `payload_id_present` is true.
+        Use with GET /engine/v1/payloads/{payload_id}.
+
+GetPayloadResponse:
+  type: object
+  description: |
+    Response body for GET /engine/v1/payloads/{payload_id} (getPayload).
+    
+    ## SSZ Definition
+    ```python
+    class GetPayloadResponse(Container):
+        execution_payload: ExecutionPayload
+        block_value: uint256
+        blobs_bundle: BlobsBundleV1
+        should_override_builder: bool
+        execution_requests: List[List[byte, MAX_REQUEST_SIZE], MAX_EXECUTION_REQUESTS]
+    ```
+    
+    **Variable size**: depends on payload and blobs
+  required:
+    - execution_payload
+    - block_value
+    - blobs_bundle
+    - should_override_builder
+    - execution_requests
+  properties:
+    execution_payload:
+      $ref: '#/ExecutionPayload'
+      description: The built execution payload, ready for inclusion in a beacon block.
+    block_value:
+      $ref: './primitives.yaml#/Uint256'
+      description: |
+        Total value of the block in wei (priority fees + MEV).
+        CL uses this to compare against external builder bids.
+    blobs_bundle:
+      $ref: './blobs.yaml#/BlobsBundleV1'
+      description: |
+        KZG commitments, proofs, and blob data for blob transactions.
+        May be empty if no blob transactions in the payload.
+    should_override_builder:
+      type: boolean
+      description: |
+        Hint from EL that this local payload should be used even if
+        an external builder offers a higher bid. Used for censorship
+        resistance (e.g., ensuring inclusion of certain transactions).
+    execution_requests:
+      type: array
+      description: |
+        EIP-7685 execution layer requests generated by this payload.
+        Includes deposits, withdrawal requests, and consolidation requests.
+      maxItems: 16
+      items:
+        type: string
+        format: bytes

@@ -1,0 +1,48 @@
+get:
+  operationId: getCapabilities
+  summary: Get supported Engine API endpoints
+  description: |
+    Discover which Engine API endpoints are supported by the execution client
+    (equivalent to `engine_exchangeCapabilities`).
+    
+    Returns a list of supported endpoint identifiers, allowing the consensus
+    layer to determine available functionality and negotiate API versions.
+    
+    ## Response
+    SSZ-encoded `CapabilitiesResponse` with a list of supported endpoint names.
+    Endpoint names follow the format: `METHOD /path`
+    
+    Examples:
+    - "POST /engine/v1/payloads"
+    - "GET /engine/v1/payloads/{payload_id}"
+    - "POST /engine/v1/forkchoice"
+    - "POST /engine/v1/payloads/bodies/by-hash"
+    - "POST /engine/v1/blobs"
+    
+    ## Capability Discovery
+    The CL should call this endpoint on startup and after reconnection to
+    determine what functionality is available. This enables:
+    - Graceful degradation when features are missing
+    - Version negotiation across client pairs
+    - Detection of fork-specific capabilities
+    
+    ## Idempotency
+    This is a safe, idempotent GET operation. Capabilities are static
+    for a given client version.
+    
+  tags:
+    - Client
+  
+  responses:
+    '200':
+      description: List of supported endpoints
+      content:
+        application/octet-stream:
+          schema:
+            $ref: '../../types/client.yaml#/CapabilitiesResponse'
+    
+    '401':
+      $ref: '../../beacon-node-oapi.yaml#/components/responses/Unauthorized'
+    
+    '500':
+      $ref: '../../beacon-node-oapi.yaml#/components/responses/InternalError'

@@ -1,0 +1,66 @@
+post:
+  operationId: getBlobs
+  summary: Get blobs by versioned hash
+  description: |
+    Retrieve blobs from the execution layer's blob pool by their versioned hashes
+    (equivalent to `engine_getBlobsV1`).
+    
+    This endpoint allows the consensus layer to fetch blobs that are referenced
+    by blob transactions but need to be obtained from the execution layer's
+    transaction pool (before block production) or blob sidecar storage.
+    
+    ## Request
+    SSZ-encoded `GetBlobsRequest` containing a list of versioned hashes.
+    Versioned hashes are computed as: `0x01 || SHA256(commitment)[1:]`
+    Maximum 128 hashes per request.
+    
+    ## Response
+    SSZ-encoded `GetBlobsResponse` with blob+proof pairs in request order.
+    Each entry is a `MaybeBlobAndProof`:
+    - `present: true` with the blob and proof if available
+    - `present: false` if the blob is unknown or expired
+    
+    ## Blob Availability
+    Blobs may be unavailable if:
+    - The versioned hash is unknown (no matching blob transaction)
+    - The blob has expired from the pool
+    - The blob was for a transaction that was dropped
+    
+    ## Why POST?
+    The request may contain up to 128 versioned hashes (4KB+), far exceeding
+    practical URL length limits. POST allows the large request body.
+    
+  tags:
+    - Blobs
+  
+  requestBody:
+    required: true
+    content:
+      application/octet-stream:
+        schema:
+          $ref: '../../types/blobs.yaml#/GetBlobsRequest'
+  
+  responses:
+    '200':
+      description: Blobs and proofs for requested versioned hashes
+      content:
+        application/octet-stream:
+          schema:
+            $ref: '../../types/blobs.yaml#/GetBlobsResponse'
+    
+    '400':
+      $ref: '../../beacon-node-oapi.yaml#/components/responses/BadRequest'
+    
+    '401':
+      $ref: '../../beacon-node-oapi.yaml#/components/responses/Unauthorized'
+    
+    '413':
+      description: Request too large (>128 versioned hashes)
+      content:
+        text/plain:
+          schema:
+            type: string
+          example: "Request too large: maximum 128 versioned hashes per request"
+    
+    '500':
+      $ref: '../../beacon-node-oapi.yaml#/components/responses/InternalError'

@@ -1,0 +1,71 @@
+post:
+  operationId: updateForkchoice
+  summary: Update fork choice state and optionally start block building
+  description: |
+    Update the execution layer's fork choice state and optionally request
+    a new payload to be built (equivalent to `engine_forkchoiceUpdatedV3`).
+    
+    ## Fork Choice Update
+    The `forkchoice_state` specifies three block hashes:
+    - `head_block_hash`: The current chain head
+    - `safe_block_hash`: Latest safe block (justified in Casper FFG)
+    - `finalized_block_hash`: Latest finalized block
+    
+    The EL updates its view of the canonical chain and prunes any blocks
+    that are no longer reachable from the head.
+    
+    ## Payload Building
+    If `payload_attributes_present` is true, the EL begins building a new
+    block on top of the head. The returned `payload_id` can be used with
+    `GET /payloads/{payload_id}` to retrieve the built payload.
+    
+    When `payload_attributes_present` is false, the attributes fields are
+    ignored (they contain zero/sentinel values).
+    
+    ## Response
+    Returns the status of the forkchoice update and optionally a payload ID.
+    If `payload_id_present` is false, no payload is being built (either
+    attributes weren't provided, or the head is invalid).
+    
+  tags:
+    - Forkchoice
+  
+  requestBody:
+    required: true
+    content:
+      application/octet-stream:
+        schema:
+          $ref: '../../types/payload.yaml#/ForkchoiceUpdatedRequest'
+  
+  responses:
+    '200':
+      description: Forkchoice update result
+      content:
+        application/octet-stream:
+          schema:
+            $ref: '../../types/payload.yaml#/ForkchoiceUpdatedResponse'
+    
+    '400':
+      $ref: '../../beacon-node-oapi.yaml#/components/responses/BadRequest'
+    
+    '401':
+      $ref: '../../beacon-node-oapi.yaml#/components/responses/Unauthorized'
+    
+    '409':
+      description: Invalid forkchoice state
+      content:
+        text/plain:
+          schema:
+            type: string
+          example: "Invalid forkchoice state: finalized block not ancestor of head"
+    
+    '422':
+      description: Invalid payload attributes
+      content:
+        text/plain:
+          schema:
+            type: string
+          example: "Invalid payload attributes: timestamp must be greater than parent"
+    
+    '500':
+      $ref: '../../beacon-node-oapi.yaml#/components/responses/InternalError'
