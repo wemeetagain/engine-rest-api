@@ -21,10 +21,46 @@ ExecutionPayload:
     description: Consensus Specs ExecutionPayload definition
 
 Withdrawal:
+  type: object
   description: |
     Withdrawal as defined in consensus-specs (Capella).
     
+    ## SSZ Definition
+    ```python
+    class Withdrawal(Container):
+        index: uint64              # Withdrawal index
+        validator_index: uint64    # Validator index
+        address: ExecutionAddress  # Recipient address (20 bytes)
+        amount: uint64             # Amount in Gwei
+    ```
+    
+    **Important:** The `amount` field is denominated in **Gwei**, not Wei.
+    To convert to Wei, multiply by 10^9.
+    
+    **Fixed size**: 44 bytes
+    
     See: https://github.com/ethereum/consensus-specs/blob/dev/specs/capella/beacon-chain.md#withdrawal
+  required:
+    - index
+    - validator_index
+    - address
+    - amount
+  properties:
+    index:
+      $ref: './primitives.yaml#/Uint64'
+      description: Unique sequential withdrawal index.
+    validator_index:
+      $ref: './primitives.yaml#/Uint64'
+      description: Index of the validator making this withdrawal.
+    address:
+      $ref: './primitives.yaml#/ExecutionAddress'
+      description: Recipient address for the withdrawal.
+    amount:
+      $ref: './primitives.yaml#/Uint64'
+      description: |
+        Withdrawal amount in **Gwei** (not Wei).
+        
+        Example: 32000000000 Gwei = 32 ETH
   externalDocs:
     url: https://github.com/ethereum/consensus-specs/blob/dev/specs/capella/beacon-chain.md#withdrawal
     description: Consensus Specs Withdrawal definition
@@ -44,6 +80,10 @@ PayloadAttributesV3:
         parent_beacon_block_root: Root
     ```
     
+    ## Validation Rules
+    - `timestamp` MUST be greater than the parent block's timestamp
+    - If timestamp validation fails, EL returns HTTP 422 (Invalid payload attributes)
+    
     **Variable size**: 76 bytes fixed + withdrawals list
   required:
     - timestamp
@@ -54,7 +94,11 @@ PayloadAttributesV3:
   properties:
     timestamp:
       $ref: './primitives.yaml#/Uint64'
-      description: Unix timestamp for the new block. Must be > parent timestamp.
+      description: |
+        Unix timestamp for the new block.
+        
+        **Validation:** MUST be strictly greater than parent block timestamp.
+        If violated, returns HTTP 422 (Invalid payload attributes).
     prev_randao:
       $ref: './primitives.yaml#/Bytes32'
       description: RANDAO mix from the beacon chain for this slot.
@@ -84,10 +128,15 @@ NewPayloadRequest:
     ```python
     class NewPayloadRequest(Container):
         execution_payload: ExecutionPayload
-        expected_blob_versioned_hashes: List[Hash32, MAX_BLOBS_PER_BLOCK]
+        expected_blob_versioned_hashes: List[Hash32, MAX_BLOBS_PER_BLOCK]  # 9 as of Prague
         parent_beacon_block_root: Root
         execution_requests: List[List[byte, MAX_REQUEST_SIZE], MAX_EXECUTION_REQUESTS]
     ```
+    
+    ## Validation Rules
+    - `execution_requests` MUST be ordered by ascending `request_type` (first byte)
+    - Each request type (0x00=deposits, 0x01=withdrawals, 0x02=consolidations) appears at most once
+    - Request type ordering violation returns HTTP 400 (Bad Request)
     
     **Variable size**: depends on payload size and blob count
   required:
@@ -105,7 +154,7 @@ NewPayloadRequest:
         Versioned hashes of blobs referenced by blob transactions in the payload.
         Order must match the order of blob transactions.
         EL validates that actual blob hashes match these expected values.
-      maxItems: 6
+      maxItems: 9
       items:
         $ref: './primitives.yaml#/Hash32'
     parent_beacon_block_root:
@@ -118,6 +167,14 @@ NewPayloadRequest:
       description: |
         EIP-7685 execution layer requests (deposits, withdrawals, consolidations).
         Each request is an opaque byte list prefixed with request type.
+        
+        **Ordering requirement:** Requests MUST be ordered by ascending `request_type`
+        (the first byte of each request):
+        - 0x00: Deposit requests
+        - 0x01: Withdrawal requests  
+        - 0x02: Consolidation requests
+        
+        Each request type may appear at most once in the list.
       maxItems: 16
       items:
         type: string

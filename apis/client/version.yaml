@@ -1,41 +1,68 @@
-get:
-  operationId: getClientVersion
-  summary: Get execution client version information
+post:
+  operationId: exchangeClientVersion
+  summary: Exchange client version information
   description: |
-    Retrieve version information about the execution layer client
+    Exchange version information between consensus and execution layer clients
     (equivalent to `engine_getClientVersionV1`).
     
-    Returns identifying information about the execution client including:
-    - Short client code (e.g., "GE" for Geth, "NM" for Nethermind)
-    - Full client name
-    - Version string
-    - Git commit hash
+    The CL sends its `ClientVersionV1` in the request body, and the EL returns
+    its version information in the response. This enables bidirectional version
+    exchange for telemetry, debugging, and compatibility tracking.
     
     ## Use Cases
     - Telemetry and monitoring
     - Debugging compatibility issues
     - Network diversity analysis
     - MEV relay identification
+    - CL→EL version logging
+    
+    ## Request
+    SSZ-encoded `ClientVersion` identifying the consensus client.
     
     ## Response
-    SSZ-encoded `ClientVersionResponse` with one or more client versions.
+    SSZ-encoded `ClientVersionResponse` with one or more EL client versions.
     Most implementations return a single version, but composite/proxy
     implementations may return multiple.
     
-    ## Idempotency
-    This is a safe, idempotent GET operation. Version information is
-    static for a given client instance.
+    ## Client Codes
+    Standard two-letter codes identify clients:
+    - "LH" - Lighthouse
+    - "LS" - Lodestar  
+    - "NB" - Nimbus
+    - "TK" - Teku
+    - "PM" - Prysm
+    - "GR" - Grandine
+    - "GE" - Geth
+    - "NM" - Nethermind
+    - "BU" - Besu
+    - "EJ" - EthereumJS
+    - "EG" - Erigon
+    - "RH" - Reth
+    
+    ## Timeout
+    Recommended timeout: **1 second**
     
   tags:
     - Client
   
+  requestBody:
+    required: true
+    description: Consensus client version information
+    content:
+      application/octet-stream:
+        schema:
+          $ref: '../../types/client.yaml#/ClientVersion'
+  
   responses:
     '200':
-      description: Client version information
+      description: Execution client version information
       content:
         application/octet-stream:
           schema:
             $ref: '../../types/client.yaml#/ClientVersionResponse'
+    
+    '400':
+      $ref: '../../beacon-node-oapi.yaml#/components/responses/BadRequest'
     
     '401':
       $ref: '../../beacon-node-oapi.yaml#/components/responses/Unauthorized'

@@ -56,8 +56,8 @@ curl -X POST http://localhost:8551/engine/v1/payloads \
 | `POST` | `/payloads/bodies/by-range` | Get payload bodies by block range | `engine_getPayloadBodiesByRangeV1` |
 | `POST` | `/forkchoice` | Update fork choice state | `engine_forkchoiceUpdatedV3` |
 | `POST` | `/blobs` | Retrieve blobs from pool | `engine_getBlobsV1` |
-| `GET` | `/client/version` | Get EL client version | `engine_getClientVersionV1` |
-| `GET` | `/capabilities` | List supported endpoints | `engine_exchangeCapabilities` |
+| `POST` | `/client/version` | Exchange client version info | `engine_getClientVersionV1` |
+| `POST` | `/capabilities` | Exchange supported endpoints | `engine_exchangeCapabilities` |
 
 ## Usage Examples
 
@@ -193,6 +193,7 @@ engine-rest-api/
 │       ├── version.yaml          # GET /client/version
 │       └── capabilities.yaml     # GET /capabilities
 ├── types/                        # SSZ type definitions (OpenAPI)
+│   ├── constants.yaml            # All protocol constants (single source of truth)
 │   ├── primitives.yaml           # PayloadId, Hash32, etc.
 │   ├── forkchoice.yaml           # ForkchoiceState, PayloadStatus
 │   ├── payload.yaml              # PayloadAttributes, requests/responses
@@ -227,7 +228,13 @@ engine-rest-api/
 
 | Version | Fork Target | Changes |
 |---------|-------------|---------|
-| v1.0.0 | Prague | Initial release with full Engine API surface |
+| v1.0.0 | Prague/Pectra | Initial release with full Engine API surface |
+
+### Key Prague/Pectra Updates
+
+- **MAX_BLOBS_PER_BLOCK**: Increased from 6 (Deneb) to 9 (EIP-7691)
+- **Execution Requests**: EIP-7685 deposits, withdrawal requests, consolidations
+- All constants consolidated in `types/constants.yaml`
 
 ## Contributing
 

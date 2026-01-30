@@ -26,6 +26,11 @@ post:
     for query parameters. POST allows the complex request body while remaining
     semantically a query operation.
     
+    ## Timeout
+    Recommended timeout: **10 seconds**
+    
+    Body retrieval may require disk I/O for historical blocks.
+    
   tags:
     - Payloads
   

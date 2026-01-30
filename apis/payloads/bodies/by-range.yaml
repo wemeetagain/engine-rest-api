@@ -25,9 +25,19 @@ post:
     - `present: true` with the body if the block is available
     - `present: false` for gaps in the range
     
+    ## Validation Rules
+    - `start` MUST be >= 1 (block number 0 is not valid)
+    - `count` MUST be >= 1
+    - `count` MUST be <= 32 (MAX_PAYLOAD_BODIES_REQUEST)
+    
     ## Why POST?
     While the request is simple enough for query parameters, POST maintains
     consistency with the by-hash endpoint and allows for future extensibility.
+    
+    ## Timeout
+    Recommended timeout: **10 seconds**
+    
+    Body retrieval may require disk I/O for historical blocks.
     
   tags:
     - Payloads

@@ -22,10 +22,12 @@ ZERO_HASH = 0x0000000000000000000000000000000000000000000000000000000000000000
 
 ## Constants
 
+All constants are consolidated in `types/constants.yaml`.
+
 ```python
 # Blob limits
-MAX_BLOBS_PER_BLOCK = 6                    # Deneb
-MAX_BLOBS_REQUEST = 128                    # Per getBlobs request
+MAX_BLOBS_PER_BLOCK = 9                    # Prague/Pectra (EIP-7691), was 6 in Deneb
+MAX_BLOBS_REQUEST = 128                    # Per getBlobs request (minimum)
 
 # Payload limits
 MAX_TRANSACTIONS_PER_PAYLOAD = 1048576     # 2^20
@@ -33,7 +35,7 @@ MAX_BYTES_PER_TRANSACTION = 1073741824     # 2^30 (1GB)
 MAX_WITHDRAWALS_PER_PAYLOAD = 16
 
 # Request limits
-MAX_PAYLOAD_BODIES_REQUEST = 32
+MAX_PAYLOAD_BODIES_REQUEST = 32            # Minimum implementations must support
 MAX_EXECUTION_REQUESTS = 16                # EIP-7685
 
 # String limits
@@ -41,6 +43,15 @@ MAX_ERROR_LENGTH = 1024
 MAX_ENDPOINT_NAME = 64
 MAX_ENDPOINTS = 64
 MAX_CLIENT_VERSIONS = 4
+
+# Recommended timeouts (seconds)
+TIMEOUT_NEW_PAYLOAD = 8
+TIMEOUT_FORKCHOICE_UPDATED = 8
+TIMEOUT_GET_PAYLOAD = 1
+TIMEOUT_GET_PAYLOAD_BODIES = 10
+TIMEOUT_GET_BLOBS = 1
+TIMEOUT_GET_CLIENT_VERSION = 1
+TIMEOUT_GET_CAPABILITIES = 1
 ```
 
 ---
@@ -59,6 +70,11 @@ class PayloadStatusCode(uint8):
 ```
 
 **Size:** 1 byte (fixed)
+
+**Migration Note:** The JSON-RPC API historically included `INVALID_BLOCK_HASH` (value 4)
+which was deprecated in Shanghai and supplanted by `INVALID`. The REST API only uses
+values 0-3. EL implementations should return `INVALID` (1) with an appropriate
+`validation_error` message for block hash failures.
 
 ### ForkchoiceState
 
@@ -119,14 +135,24 @@ class PayloadStatus(Container):
 
 ```python
 class Withdrawal(Container):
-    """Validator withdrawal (Capella+)."""
+    """
+    Validator withdrawal (Capella+).
+    
+    IMPORTANT: amount is in Gwei, NOT Wei!
+    To convert to Wei: amount_wei = amount_gwei * 10^9
+    """
     index: uint64                        # Unique withdrawal index
     validator_index: uint64              # Validator making withdrawal
     address: ExecutionAddress            # Recipient address
-    amount: uint64                       # Amount in Gwei
+    amount: uint64                       # Amount in Gwei (not Wei!)
 ```
 
 **Size:** 44 bytes (fixed: 8 + 8 + 20 + 8)
+
+**Example:**
+| Field | Value | Meaning |
+|-------|-------|---------|
+| `amount` | 32000000000 | 32 ETH (32 × 10^9 Gwei) |
 
 ### PayloadAttributesV3
 
@@ -161,8 +187,12 @@ class PayloadAttributesV3(Container):
 ```python
 class ExecutionPayloadBody(Container):
     """
-    Body of an execution payload for historical sync.
+    Body of an execution payload for historical sync (V1 - Shanghai).
     Contains only variable-length fields needed for block reconstruction.
+    
+    NOTE: This is ExecutionPayloadBodyV1 (pre-Prague). It does NOT include
+    execution_requests (EIP-7685). For Prague blocks, use GetPayloadResponse
+    which includes execution_requests separately.
     """
     transactions: List[Transaction, MAX_TRANSACTIONS_PER_PAYLOAD]
     withdrawals_present: bool                                        # True for Capella+
@@ -177,6 +207,9 @@ class ExecutionPayloadBody(Container):
 | `transactions` | List of RLP-encoded transactions |
 | `withdrawals_present` | False for pre-Capella blocks |
 | `withdrawals` | Withdrawals (empty if pre-Capella) |
+
+**Version Note:** This is the V1 body type used for historical sync of pre-Prague blocks.
+Prague blocks include execution requests via `GetPayloadResponse.execution_requests`.
 
 ---
 
@@ -204,15 +237,18 @@ class BlobsBundleV1(Container):
     """
     Bundle of blobs with KZG commitments and proofs.
     All three lists have the same length.
+    
+    MAX_BLOBS_PER_BLOCK = 9 (Prague/Pectra, was 6 in Deneb)
     """
-    commitments: List[KZGCommitment, MAX_BLOBS_PER_BLOCK]
-    proofs: List[KZGProof, MAX_BLOBS_PER_BLOCK]
-    blobs: List[Blob, MAX_BLOBS_PER_BLOCK]
+    commitments: List[KZGCommitment, MAX_BLOBS_PER_BLOCK]  # max 9
+    proofs: List[KZGProof, MAX_BLOBS_PER_BLOCK]            # max 9
+    blobs: List[Blob, MAX_BLOBS_PER_BLOCK]                 # max 9
 ```
 
 **Size:** 12+ bytes (variable)
 - Fixed portion: 4 + 4 + 4 = 12 bytes (three offsets)
 - Variable portion: n × (48 + 48 + 131072) = n × 131,168 bytes per blob
+- Maximum (9 blobs): 12 + 9 × 131,168 = 1,180,524 bytes
 
 ### BlobAndProofV1
 
@@ -382,7 +418,13 @@ class GetBlobsResponse(Container):
 
 ```python
 class ClientVersion(Container):
-    """Execution client version information."""
+    """
+    Client version information.
+    
+    Used by both CL (in requests) and EL (in responses) to identify themselves.
+    POST /engine/v1/client/version accepts a ClientVersion and returns
+    ClientVersionResponse, enabling bidirectional version exchange.
+    """
     code: List[byte, 4]           # Short code (e.g., "GE", "LH")
     name: List[byte, 64]          # Full name
     version: List[byte, 64]       # Version string
@@ -392,31 +434,54 @@ class ClientVersion(Container):
 **Size:** 16 + variable (up to 136 bytes max)
 
 **Example codes:**
-| Code | Client |
-|------|--------|
-| `GE` | Geth |
-| `NM` | Nethermind |
-| `BU` | Besu |
-| `EJ` | Erigon |
-| `RB` | Reth |
-| `LH` | Lighthouse (reference) |
+| Code | Client | Layer |
+|------|--------|-------|
+| `LH` | Lighthouse | CL |
+| `LS` | Lodestar | CL |
+| `NB` | Nimbus | CL |
+| `TK` | Teku | CL |
+| `PM` | Prysm | CL |
+| `GR` | Grandine | CL |
+| `GE` | Geth | EL |
+| `NM` | Nethermind | EL |
+| `BU` | Besu | EL |
+| `EG` | Erigon | EL |
+| `RH` | Reth | EL |
 
 ### ClientVersionResponse
 
 ```python
 class ClientVersionResponse(Container):
-    """Response body for GET /engine/v1/client/version."""
+    """Response body for POST /engine/v1/client/version."""
     versions: List[ClientVersion, MAX_CLIENT_VERSIONS]
 ```
 
 **Size:** Variable (typically ~150-200 bytes)
+
+### CapabilitiesRequest
+
+```python
+class CapabilitiesRequest(Container):
+    """
+    Request body for POST /engine/v1/capabilities.
+    
+    Contains endpoints supported by the CL, enabling bidirectional
+    capability exchange matching engine_exchangeCapabilities semantics.
+    
+    Endpoint names follow format: "METHOD /path"
+    Example: "POST /engine/v1/payloads"
+    """
+    supported_endpoints: List[List[byte, MAX_ENDPOINT_NAME], MAX_ENDPOINTS]
+```
+
+**Size:** Variable
 
 ### CapabilitiesResponse
 
 ```python
 class CapabilitiesResponse(Container):
     """
-    Response body for GET /engine/v1/capabilities.
+    Response body for POST /engine/v1/capabilities.
     
     Endpoint names follow format: "METHOD /path"
     Example: "POST /engine/v1/payloads"

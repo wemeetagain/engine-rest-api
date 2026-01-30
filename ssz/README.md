@@ -60,7 +60,7 @@ All request and response bodies are SSZ-encoded. This spec defines Engine API-sp
 │  GetPayloadBodiesResponse             GetBlobsResponse                       │
 │  └─ bodies: List[Maybe...]            └─ blobs: List[Maybe...]               │
 ├─────────────────────────────────────────────────────────────────────────────┤
-│  ClientVersionResponse                CapabilitiesResponse                   │
+│  ClientVersionResponse                CapabilitiesRequest / Response         │
 │  └─ versions: List[ClientVersion]     └─ supported_endpoints                 │
 └─────────────────────────────────────────────────────────────────────────────┘
                                     │
@@ -128,8 +128,10 @@ All request and response bodies are SSZ-encoded. This spec defines Engine API-sp
 | `GetPayloadBodiesResponse` | POST /payloads/bodies/* |
 | `GetBlobsRequest` | POST /blobs |
 | `GetBlobsResponse` | POST /blobs |
-| `ClientVersionResponse` | GET /client/version |
-| `CapabilitiesResponse` | GET /capabilities |
+| `ClientVersion` | POST /client/version (request body) |
+| `ClientVersionResponse` | POST /client/version (response) |
+| `CapabilitiesRequest` | POST /capabilities (request body) |
+| `CapabilitiesResponse` | POST /capabilities (response) |
 
 ### Blob Types
 

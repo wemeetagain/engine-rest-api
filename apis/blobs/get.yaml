@@ -30,6 +30,11 @@ post:
     The request may contain up to 128 versioned hashes (4KB+), far exceeding
     practical URL length limits. POST allows the large request body.
     
+    ## Timeout
+    Recommended timeout: **1 second**
+    
+    Blob retrieval from the pool should be fast.
+    
   tags:
     - Blobs
   

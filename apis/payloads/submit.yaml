@@ -15,12 +15,26 @@ post:
     - Parent beacon block root (for EIP-4788 validation)
     - Execution requests (EIP-7685 deposits, withdrawals, consolidations)
     
+    ## Validation Rules
+    - `execution_requests` MUST be ordered by ascending request type (first byte)
+    - Request types: 0x00 (deposits), 0x01 (withdrawals), 0x02 (consolidations)
+    - Each request type may appear at most once
+    - Blob versioned hashes must match blob transactions in the payload
+    
     ## Response
     SSZ-encoded `PayloadStatus` indicating validation result:
     - `VALID`: Payload is valid and can be used
     - `INVALID`: Payload failed validation (check `validation_error`)
     - `SYNCING`: EL is syncing, cannot validate yet
     - `ACCEPTED`: Payload accepted but not fully validated (optimistic)
+    
+    ## Timeout
+    Recommended timeout: **8 seconds**
+    
+    Payload validation may take significant time, especially for:
+    - Large payloads with many transactions
+    - State trie updates during execution
+    - Blob transaction verification
     
   tags:
     - Payloads

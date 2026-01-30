@@ -12,8 +12,8 @@ This document provides a comprehensive mapping from the legacy JSON-RPC Engine A
 | `engine_getPayloadBodiesByHashV1` | `/engine/v1/payloads/bodies/by-hash` | POST |
 | `engine_getPayloadBodiesByRangeV1` | `/engine/v1/payloads/bodies/by-range` | POST |
 | `engine_getBlobsV1` | `/engine/v1/blobs` | POST |
-| `engine_getClientVersionV1` | `/engine/v1/client/version` | GET |
-| `engine_exchangeCapabilities` | `/engine/v1/capabilities` | GET |
+| `engine_getClientVersionV1` | `/engine/v1/client/version` | POST |
+| `engine_exchangeCapabilities` | `/engine/v1/capabilities` | POST |
 
 ---
 
@@ -273,7 +273,7 @@ Content-Type: application/octet-stream
   "method": "engine_getClientVersionV1",
   "params": [
     {
-      "code": "CL",
+      "code": "LS",
       "name": "Lodestar",
       "version": "v1.15.0",
       "commit": "0xabcd1234"
@@ -285,11 +285,21 @@ Content-Type: application/octet-stream
 
 **REST:**
 ```http
-GET /engine/v1/client/version
+POST /engine/v1/client/version
+Content-Type: application/octet-stream
 Accept: application/octet-stream
+
+<SSZ-encoded ClientVersion>
 ```
 
-**Note:** The JSON-RPC version includes the CL client version in the request. The REST version is a simple GET with no request body.
+**Parameter Mapping:**
+
+| JSON-RPC Param | SSZ Field |
+|----------------|-----------|
+| `params[0].code` | `ClientVersion.code` |
+| `params[0].name` | `ClientVersion.name` |
+| `params[0].version` | `ClientVersion.version` |
+| `params[0].commit` | `ClientVersion.commit` |
 
 **Response Mapping:**
 
@@ -318,11 +328,22 @@ Accept: application/octet-stream
 
 **REST:**
 ```http
-GET /engine/v1/capabilities
+POST /engine/v1/capabilities
+Content-Type: application/octet-stream
 Accept: application/octet-stream
+
+<SSZ-encoded CapabilitiesRequest>
 ```
 
-**Note:** The REST version lists supported endpoints in the response. The CL can query capabilities before making other calls.
+**Parameter Mapping:**
+
+| JSON-RPC Param | SSZ Field |
+|----------------|-----------|
+| `params[0][i]` | `CapabilitiesRequest.supported_endpoints[i]` |
+
+Note: JSON-RPC uses method names (e.g., `engine_newPayloadV4`), while REST uses
+endpoint identifiers (e.g., `POST /engine/v1/payloads`). Implementations should
+map between these formats as appropriate.
 
 **Response Mapping:**
 
@@ -348,6 +369,20 @@ Accept: application/octet-stream
 ---
 
 ## Key Differences
+
+### PayloadStatus Enum
+
+| JSON-RPC | REST | Notes |
+|----------|------|-------|
+| `INVALID_BLOCK_HASH` | Maps to `INVALID` | Same behavior, different enum value |
+
+### MAX_BLOBS_PER_BLOCK Update
+
+The REST API targets Prague/Pectra, which increased `MAX_BLOBS_PER_BLOCK`:
+- **Deneb:** 6 blobs per block
+- **Prague/Pectra (EIP-7691):** 9 blobs per block (target remains 6)
+
+Update any hardcoded limits when migrating from Deneb-era implementations.
 
 ### 1. Encoding
 

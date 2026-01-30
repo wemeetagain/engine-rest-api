@@ -1,0 +1,152 @@
+# Engine REST API Constants
+# Single source of truth for all protocol constants
+# Consolidated from primitives.yaml, blobs.yaml, bodies.yaml, client.yaml
+
+# =============================================================================
+# Blob Constants (EIP-4844 / EIP-7594)
+# =============================================================================
+
+MAX_BLOBS_PER_BLOCK:
+  type: integer
+  const: 9
+  description: |
+    Maximum blobs per block.
+    
+    **History:**
+    - Deneb (EIP-4844): 6 blobs
+    - Prague/Pectra (EIP-7691): 9 blobs (target 6)
+    
+    Note: This is the protocol maximum. The target is 6 blobs.
+
+MAX_BLOBS_REQUEST:
+  type: integer
+  const: 128
+  description: |
+    Maximum blobs per getBlobsV1 request.
+    
+    **Note:** This is a minimum implementations must support.
+    Implementations MAY support larger requests.
+
+# =============================================================================
+# Payload Constants
+# =============================================================================
+
+MAX_TRANSACTIONS_PER_PAYLOAD:
+  type: integer
+  const: 1048576
+  description: Maximum transactions in a payload (2^20).
+
+MAX_WITHDRAWALS_PER_PAYLOAD:
+  type: integer
+  const: 16
+  description: Maximum withdrawals per payload.
+
+MAX_BYTES_PER_TRANSACTION:
+  type: integer
+  const: 1073741824
+  description: Maximum bytes per transaction (1GB, 2^30).
+
+MAX_PAYLOAD_BODIES_REQUEST:
+  type: integer
+  const: 32
+  description: |
+    Maximum number of payload bodies per request.
+    
+    **Note:** This is a minimum implementations must support.
+    Implementations MAY support larger requests.
+
+# =============================================================================
+# Execution Requests Constants (EIP-7685)
+# =============================================================================
+
+MAX_EXECUTION_REQUESTS:
+  type: integer
+  const: 16
+  description: Maximum EIP-7685 execution requests per block.
+
+MAX_REQUEST_SIZE:
+  type: integer
+  const: 65536
+  description: Maximum size of a single execution request (64KB).
+
+# =============================================================================
+# Error and Message Constants
+# =============================================================================
+
+MAX_ERROR_LENGTH:
+  type: integer
+  const: 1024
+  description: Maximum length of validation error message.
+
+# =============================================================================
+# Client Constants
+# =============================================================================
+
+MAX_CLIENT_VERSIONS:
+  type: integer
+  const: 4
+  description: Maximum number of client versions in response.
+
+MAX_ENDPOINT_NAME:
+  type: integer
+  const: 64
+  description: Maximum length of endpoint name string.
+
+MAX_ENDPOINTS:
+  type: integer
+  const: 64
+  description: Maximum number of endpoints in capabilities response.
+
+# =============================================================================
+# Sentinel Values
+# =============================================================================
+
+ZERO_HASH:
+  type: string
+  const: "0x0000000000000000000000000000000000000000000000000000000000000000"
+  description: |
+    Sentinel value for "not present" optional hashes.
+    Used in ForkchoiceState during initial sync when safe/finalized
+    blocks are not yet available.
+
+# =============================================================================
+# Timeout Recommendations
+# =============================================================================
+
+Timeouts:
+  type: object
+  description: |
+    Recommended timeout values for Engine API calls.
+    These match the JSON-RPC spec recommendations.
+    
+    **Note:** These are recommendations. Implementations may adjust
+    based on their specific requirements.
+  properties:
+    newPayload:
+      type: integer
+      const: 8
+      description: Timeout for POST /payloads in seconds.
+    forkchoiceUpdated:
+      type: integer
+      const: 8
+      description: Timeout for POST /forkchoice in seconds.
+    getPayload:
+      type: integer
+      const: 1
+      description: Timeout for GET /payloads/{id} in seconds.
+    getPayloadBodies:
+      type: integer
+      const: 10
+      description: Timeout for payload bodies requests in seconds.
+    getBlobs:
+      type: integer
+      const: 1
+      description: Timeout for POST /blobs in seconds.
+    getClientVersion:
+      type: integer
+      const: 1
+      description: Timeout for GET /client/version in seconds.
+    getCapabilities:
+      type: integer
+      const: 1
+      description: Timeout for GET /capabilities in seconds.
